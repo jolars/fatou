@@ -51,7 +51,7 @@ use crate::syntax::{SyntaxKind, SyntaxNode};
 use crate::text::{LineIndex, PositionEncoding, TextBuffer};
 
 use super::latex_symbols::{EMOJI_SYMBOLS, LATEX_SYMBOLS};
-use super::render::{binding_detail, function_detail, type_detail};
+use super::render::{binding_detail, function_detail, render_method, type_detail};
 use super::symbols::token_at;
 
 /// The lazy-resolve payload stashed on each library-sourced item: the module it
@@ -62,6 +62,8 @@ use super::symbols::token_at;
 struct ResolveData {
     module_path: Vec<String>,
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    workspace: Option<String>,
 }
 
 /// The completion items for `text` at `position`, re-parsing it. Pure and
@@ -270,14 +272,14 @@ fn completions_for<P: PackageSource>(
             .with_workspace(workspace)
             .visible(offset, Namespace::Macro)
             .into_iter()
-            .map(|c| candidate_item(model, c, Namespace::Macro))
+            .map(|c| candidate_item(model, c, Namespace::Macro, None))
             .collect(),
         Context::Value => {
             let mut items: Vec<CompletionItem> = Resolver::new(model, packages)
-                .with_workspace(workspace)
+                .with_workspace(workspace.clone())
                 .visible(offset, Namespace::Value)
                 .into_iter()
-                .map(|c| candidate_item(model, c, Namespace::Value))
+                .map(|c| candidate_item(model, c, Namespace::Value, workspace.as_ref()))
                 .collect();
             items.extend(KEYWORDS.iter().map(|kw| keyword_item(kw)));
             items
@@ -307,14 +309,16 @@ fn reference_completions<P: PackageSource>(
             .with_workspace(workspace)
             .visible(semantic_offset, Namespace::Macro)
             .into_iter()
-            .map(|candidate| candidate_item(model, candidate, Namespace::Macro))
+            .map(|candidate| candidate_item(model, candidate, Namespace::Macro, None))
             .collect(),
         Context::Value => {
             let mut items: Vec<_> = Resolver::new(model, packages)
-                .with_workspace(workspace)
+                .with_workspace(workspace.clone())
                 .visible(semantic_offset, Namespace::Value)
                 .into_iter()
-                .map(|candidate| candidate_item(model, candidate, Namespace::Value))
+                .map(|candidate| {
+                    candidate_item(model, candidate, Namespace::Value, workspace.as_ref())
+                })
                 .collect();
             let anchor_names = if anchors {
                 super::documentation::markdown_index(model, cached_docs)
@@ -647,7 +651,12 @@ fn is_lone_escape(sequence: &str) -> bool {
 /// Turn a visible [`Candidate`] into a completion item. A file binding gets a
 /// precise kind from its [`BindingKind`]; a library name is classified by
 /// convention (see [`heuristic_kind`]) and carries a lazy-resolve key.
-fn candidate_item(model: &SemanticModel, cand: Candidate, ns: Namespace) -> CompletionItem {
+fn candidate_item(
+    model: &SemanticModel,
+    cand: Candidate,
+    ns: Namespace,
+    workspace: Option<&(Arc<PackageIndex>, ModulePath)>,
+) -> CompletionItem {
     let label = cand.name.to_string();
     match cand.source {
         Source::Binding(id) => {
@@ -669,21 +678,33 @@ fn candidate_item(model: &SemanticModel, cand: Candidate, ns: Namespace) -> Comp
         }
         // A workspace sibling lives in the library map under its package name,
         // so it resolves lazily through the same key as any library item.
-        Source::Workspace { module } | Source::Using { module } | Source::System { module } => {
-            library_item(label, &[module.to_string()], ns)
+        Source::Workspace { module } => library_item(label, &[module.to_string()], ns, None),
+        Source::Using { module } | Source::System { module } => {
+            let path: Vec<_> = module.split('.').map(str::to_string).collect();
+            library_item(
+                label,
+                &path,
+                ns,
+                workspace.map(|(pkg, _)| pkg.name.as_str()),
+            )
         }
     }
 }
 
 /// An item for a library name (a `using` export or a Base/Core name): a
 /// convention-based kind, the source module as `detail`, and a resolve key.
-fn library_item(name: String, module_path: &[String], ns: Namespace) -> CompletionItem {
+fn library_item(
+    name: String,
+    module_path: &[String],
+    ns: Namespace,
+    workspace: Option<&str>,
+) -> CompletionItem {
     let detail = module_path.last().cloned();
     CompletionItem {
         label: name.clone(),
         kind: Some(heuristic_kind(&name, ns)),
         detail,
-        data: resolve_data(module_path, &name),
+        data: completion_data(module_path, &name, workspace),
         ..Default::default()
     }
 }
@@ -698,9 +719,18 @@ fn keyword_item(kw: &str) -> CompletionItem {
 
 /// The lazy-resolve key for looking `name` up in the module at `module_path`.
 fn resolve_data(module_path: &[String], name: &str) -> Option<serde_json::Value> {
+    completion_data(module_path, name, None)
+}
+
+fn completion_data(
+    module_path: &[String],
+    name: &str,
+    workspace: Option<&str>,
+) -> Option<serde_json::Value> {
     serde_json::to_value(ResolveData {
         module_path: module_path.to_vec(),
         name: name.to_string(),
+        workspace: workspace.map(str::to_string),
     })
     .ok()
 }
@@ -826,14 +856,26 @@ fn resolve_completion_with(
     let Some((head, tail)) = data.module_path.split_first() else {
         return item;
     };
-    let Some(pkg) = lookup(head) else {
-        return item;
-    };
     let tail: Vec<&str> = tail.iter().map(String::as_str).collect();
-    let Some(module) = resolve_submodule(&pkg.root, &tail) else {
+    if let Some(pkg) = lookup(head)
+        && let Some(module) = resolve_submodule(&pkg.root, &tail)
+        && enrich(&mut item, module, &data.name)
+    {
         return item;
-    };
-    enrich(&mut item, module, &data.name);
+    }
+    if let Some(workspace) = data.workspace.as_deref().and_then(lookup) {
+        let owner: Vec<_> = data.module_path.iter().map(String::as_str).collect();
+        if let Some((group, method)) = workspace
+            .root
+            .extension_groups(&owner, &data.name)
+            .into_iter()
+            .find_map(|group| group.methods.first().map(|method| (group, method)))
+        {
+            item.kind = Some(CompletionItemKind::FUNCTION);
+            item.detail = Some(format!("{}{}", data.name, render_method(method)));
+            set_doc(&mut item, group.doc.as_ref().map(|doc| doc.text.as_str()));
+        }
+    }
     item
 }
 
@@ -841,29 +883,36 @@ fn resolve_completion_with(
 
 /// Fill `item`'s signature detail and documentation from the definition of
 /// `name` in `module`, preferring type and alias metadata over constructor groups.
-fn enrich(item: &mut CompletionItem, module: &ModuleIndex, name: &str) {
+fn enrich(item: &mut CompletionItem, module: &ModuleIndex, name: &str) -> bool {
     if name.starts_with('@') {
         if let Some(m) = module.macros.iter().find(|m| m.name == name) {
             set_doc(item, m.doc.as_ref().map(|d| d.text.as_str()));
+            return true;
         }
-        return;
+        return false;
     }
     if let Some(t) = module.types.iter().find(|t| t.name == name) {
         item.detail = Some(type_detail(t));
         set_doc(item, t.doc.as_ref().map(|d| d.text.as_str()));
-        return;
+        return true;
     }
     if let Some(c) = module.consts.iter().find(|c| c.name == name) {
         if let Some(repr) = &c.value_repr {
             item.detail = Some(format!("{name} = {repr}"));
         }
         set_doc(item, c.doc.as_ref().map(|d| d.text.as_str()));
-        return;
+        return true;
     }
-    if let Some(f) = module.functions.iter().find(|f| f.name == name) {
+    if let Some(f) = module
+        .functions
+        .iter()
+        .find(|f| f.owner.is_none() && f.name == name && !f.methods.is_empty())
+    {
         item.detail = Some(function_detail(f));
         set_doc(item, f.doc.as_ref().map(|d| d.text.as_str()));
+        return true;
     }
+    false
 }
 
 fn set_doc(item: &mut CompletionItem, doc: Option<&str>) {
@@ -915,6 +964,8 @@ mod tests {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         }
     }
 
@@ -978,6 +1029,23 @@ mod tests {
             PositionEncoding::Utf16,
             None,
         )
+    }
+
+    #[test]
+    fn fallback_completion_resolves_workspace_extension_signature() {
+        let mut workspace = crate::index::harvest_tree(&parse("Base.size(x::Thing) = ()\n").cst);
+        workspace.name = "MyPkg".into();
+        let workspace = package(workspace);
+        let mut lib = crate::index::build_system_index(None);
+        lib.insert("MyPkg".into(), workspace.clone());
+        let item = completions_ws("siz", "siz", &lib, workspace)
+            .into_iter()
+            .find(|item| item.label == "size")
+            .unwrap();
+        assert_eq!(item.detail.as_deref(), Some("Base"));
+        let resolved =
+            resolve_completion_with(&|name| lib.get(name).map(|pkg| (**pkg).clone()), item);
+        assert_eq!(resolved.detail.as_deref(), Some("size(x::Thing)"));
     }
 
     /// Completions at the position just past `needle`, with no library at all.

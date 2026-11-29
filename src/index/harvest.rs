@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use rowan::TextRange;
 
 use crate::ast::{
-    AstNode, AstToken, CallExpr, DocAttachment, DocText, Expr, HasArgList, MacroCall, body_of,
+    AssignmentExpr, AstNode, AstToken, CallExpr, DocAttachment, DocText, Expr, HasArgList,
+    MacroCall, body_of,
 };
 use crate::project::{include_target, resolve_target};
 use crate::semantic::collect_import_clauses;
@@ -122,6 +123,8 @@ fn harvest_entry_with_base_includes(
         submodules: Vec::new(),
         usings: Vec::new(),
         imported_names: Vec::new(),
+        import_paths: Default::default(),
+        globals: Default::default(),
     };
 
     match std::fs::read_to_string(entry) {
@@ -192,6 +195,8 @@ pub fn harvest_tree(cst: &SyntaxNode) -> ModuleIndex {
         submodules: Vec::new(),
         usings: Vec::new(),
         imported_names: Vec::new(),
+        import_paths: Default::default(),
+        globals: Default::default(),
     };
     for child in cst.children() {
         harvester.walk_item(&child, Path::new(""), &mut root, false, None);
@@ -302,6 +307,12 @@ impl Harvester {
             SyntaxKind::ASSIGNMENT_EXPR => {
                 if is_short_form_def(node) {
                     self.handle_short_form(node, file, dest, pending_doc);
+                } else if let Some(assignment) = AssignmentExpr::cast(node.clone())
+                    && assignment.op().is_some_and(|op| op.text() == "=")
+                    && let Some(lhs) = assignment.lhs()
+                    && let Some(name) = node_name_text(lhs.syntax())
+                {
+                    dest.globals.push(name);
                 }
             }
             SyntaxKind::MACRO_DEF => self.handle_macro_def(node, file, dest, pending_doc),
@@ -453,6 +464,8 @@ impl Harvester {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         };
         self.module_path.push(name);
         if let Some(block) = block {
@@ -755,27 +768,32 @@ impl Harvester {
     fn handle_load(&self, node: &SyntaxNode, dest: &mut ModuleIndex) {
         let is_using = node.kind() == SyntaxKind::USING_STMT;
         let (before, after) = collect_import_clauses(node);
-        match after {
-            Some(items) => {
-                for clause in &items {
-                    if let Some((name, _)) = clause.binding_name() {
-                        dest.imported_names.push(name.to_string());
-                    }
-                }
+        let base = after
+            .as_ref()
+            .and_then(|_| before.first())
+            .map(|clause| clause.path());
+        let absolute =
+            |path: &crate::semantic::ModulePath| path.leading_dots == 0 && !path.interpolated;
+        for clause in after.as_ref().unwrap_or(&before) {
+            let path = clause.path();
+            if let Some((name, _)) = clause.binding_name() {
+                dest.imported_names.push(name.to_string());
+                let target = if absolute(&path) && base.as_ref().is_none_or(absolute) {
+                    base.iter()
+                        .flat_map(|base| &base.components)
+                        .chain(&path.components)
+                        .map(ToString::to_string)
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                dest.record_import_path(name.to_string(), target);
             }
-            None => {
-                for clause in &before {
-                    if let Some((name, _)) = clause.binding_name() {
-                        dest.imported_names.push(name.to_string());
-                    }
-                    if is_using {
-                        let path = clause.path();
-                        dest.usings.push(ModuleUsing {
-                            leading_dots: path.leading_dots,
-                            components: path.components.iter().map(|c| c.to_string()).collect(),
-                        });
-                    }
-                }
+            if is_using && after.is_none() {
+                dest.usings.push(ModuleUsing {
+                    leading_dots: path.leading_dots,
+                    components: path.components.iter().map(ToString::to_string).collect(),
+                });
             }
         }
     }
@@ -1384,6 +1402,8 @@ mod tests {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         };
         harvester.walk_text(text, Path::new("/pkg/src/Pkg.jl"), &mut root, true);
         root

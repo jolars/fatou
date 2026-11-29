@@ -122,6 +122,126 @@ fn cli_still_flags_a_genuine_typo() {
 }
 
 #[test]
+fn call_arity_combines_base_methods_with_extensions_in_sibling_files() {
+    let base = TempDir::new();
+    write(
+        &base.path().join("src/Base.jl"),
+        "module Base\nexport size, similar\nsize(x, dim) = dim\nsimilar(x, t) = x\nend\n",
+    );
+    let pkg = TempDir::new();
+    write(
+        &pkg.path().join("src/M.jl"),
+        "module M\ninclude(\"methods.jl\")\ninclude(\"calls.jl\")\nend\n",
+    );
+    write(
+        &pkg.path().join("src/methods.jl"),
+        "struct Thing end\nBase.size(x::Thing) = ()\nsimilar(x::Thing) = x\n",
+    );
+    let calls = pkg.path().join("src/calls.jl");
+    write(
+        &calls,
+        "size(Thing())\nsize(matrix, 1)\nsize(matrix, 1, 2)\nsimilar(Thing(), Float64)\n",
+    );
+    let mut library = HarvestedLibrary {
+        packages: build_system_index(None),
+        roots: BTreeMap::from([("M".into(), pkg.path().to_path_buf())]),
+        workspaces: vec!["M".into()],
+        ..Default::default()
+    };
+    library
+        .packages
+        .insert("M".into(), Arc::new(harvest_package_named(pkg.path(), "M")));
+    let config = LintConfig {
+        select: Some(vec!["call-arity".into()]),
+        ..Default::default()
+    };
+    let findings = |library: &HarvestedLibrary| {
+        check_paths_with_config(
+            std::slice::from_ref(&calls),
+            &config,
+            &ExcludeFilter::none(),
+            None,
+            ProjectContext::Harvested(library),
+        )
+        .unwrap()
+        .reports
+        .into_iter()
+        .flat_map(|report| report.diagnostics)
+        .map(|diagnostic| diagnostic.message.body)
+        .collect::<Vec<_>>()
+    };
+    let shadow = "no method of `similar` takes 2 positional arguments (methods accept 1)";
+    assert_eq!(findings(&library), [shadow]);
+
+    library.packages.insert(
+        "Base".into(),
+        Arc::new(harvest_package_named(base.path(), "Base")),
+    );
+    assert_eq!(
+        findings(&library),
+        [
+            "no method of `size` takes 3 positional arguments (methods accept 1-2)",
+            shadow,
+        ]
+    );
+}
+
+#[test]
+fn sibling_loads_provide_arity_and_extensions() {
+    let (a, pkg, mut library) =
+        project("f(1, 2)\nf(1, 2, 3)\nf(1, 2, 3, 4)\ng(1, 2)\ng(1, 2, 3)\ng(1)\nworker(1, 2)\n");
+    let b = TempDir::new();
+    let wrapper = TempDir::new();
+    write(
+        &a.path().join("src/A.jl"),
+        "module A\nexport f, g\nf(x) = x\ng(x, y) = x\nend\n",
+    );
+    write(
+        &b.path().join("src/B.jl"),
+        "module B\nimport A\nA.f(x, y) = x\nimport A: f as other_f\n\
+         other_f(x, y, z) = x\nimport Wrapper\nWrapper.g(x, y, z) = x\nend\n",
+    );
+    write(
+        &wrapper.path().join("src/Wrapper.jl"),
+        "module Wrapper\nimport A: g\nexport g\nmodule Internal\ng(x) = x\nend\nend\n",
+    );
+    // Open A's exports without letting them preempt Wrapper's re-export of g.
+    write(
+        &pkg.path().join("src/a.jl"),
+        "using Wrapper\nusing A\nusing B\nworker = x -> x\nM.worker(x, y) = x\n",
+    );
+    for (name, dir) in [("A", &a), ("B", &b), ("Wrapper", &wrapper), ("M", &pkg)] {
+        library.packages.insert(
+            name.into(),
+            Arc::new(harvest_package_named(dir.path(), name)),
+        );
+    }
+    let result = check_paths_with_config(
+        &[pkg.path().join("src/b.jl")],
+        &LintConfig {
+            select: Some(vec!["call-arity".into(), "undefined-name".into()]),
+            ..Default::default()
+        },
+        &ExcludeFilter::none(),
+        None,
+        ProjectContext::Harvested(&library),
+    )
+    .unwrap();
+    let findings: Vec<_> = result.reports[0]
+        .diagnostics
+        .iter()
+        .map(|d| d.message.body.as_str())
+        .collect();
+    assert_eq!(
+        findings,
+        [
+            "no method of `f` takes 4 positional arguments (methods accept 1-3)",
+            "no method of `g` takes 1 positional argument (methods accept 2-3)",
+        ]
+    );
+}
+
+#[test]
 fn static_eval_definitions_resolve_without_hiding_sibling_typos() {
     for definition in ["@eval g() = 1", "@eval function g()\n    1\nend"] {
         let (_dep, pkg, mut library) = project("f() = (g(), undefined_probe_name())\n");

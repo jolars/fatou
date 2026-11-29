@@ -186,10 +186,14 @@ pub enum Resolution {
     /// `Y`). An `include` splices every file into one module, so the binding is
     /// module-wide. Ranks with tier 2 (an explicit module import outranks
     /// `using`/Base), but stays distinct from [`Workspace`](Self::Workspace) so
-    /// references/rename do not treat it as a navigable definition — navigation
-    /// to the `import` site is deferred. `name` is bare for a value,
+    /// references/rename do not treat it as a workspace declaration.
+    /// `name` is bare for a value,
     /// `@`-prefixed for a macro.
-    WorkspaceImport { name: SmolStr },
+    WorkspaceImport {
+        name: SmolStr,
+        /// The absolute path to the imported binding, when it was recovered.
+        target: Option<ModulePath>,
+    },
     /// An `export`ed name brought in by a whole-module `using` (tier 3).
     /// `module` is the full path from the package root, such as `A.B.C`.
     Using { module: SmolStr, name: SmolStr },
@@ -336,6 +340,13 @@ impl<'a, P: PackageSource + ?Sized> Resolver<'a, P> {
         self
     }
 
+    /// Indexed module containing this position, including the file's host.
+    pub(crate) fn workspace_module_at(&self, offset: TextSize) -> Option<&ModuleIndex> {
+        let workspace = self.workspace.as_ref()?;
+        let path = self.full_module_path(workspace, self.model.scope_at(offset));
+        module_at(&workspace.pkg.root, &path)
+    }
+
     /// The full module path (relative to the package root) of a position in
     /// `scope`: the file's host module followed by the file-internal nested
     /// `module` path. This is where a top-level symbol declared, or a free read
@@ -436,7 +447,14 @@ impl<'a, P: PackageSource + ?Sized> Resolver<'a, P> {
                 // A name a sibling file's module-level `using`/`import` binds is
                 // a module global too, ranking with the definitions above.
                 if module_imports(module, &wanted) {
-                    return Resolution::WorkspaceImport { name: wanted };
+                    return Resolution::WorkspaceImport {
+                        target: module
+                            .import_paths
+                            .get(wanted.as_str())
+                            .filter(|path| !path.is_empty())
+                            .map(|path| path.iter().map(SmolStr::new).collect()),
+                        name: wanted,
+                    };
                 }
             }
         }
@@ -662,7 +680,7 @@ impl<'a, P: PackageSource + ?Sized> Resolver<'a, P> {
             wanted_name(name, namespace)
         };
         Some(
-            module_defines(module, &wanted, namespace)
+            module_has_indexed_name(module, &wanted, namespace)
                 || module
                     .exports
                     .iter()
@@ -817,9 +835,8 @@ impl<'a, P: PackageSource + ?Sized> Resolver<'a, P> {
         // Defining files: occurrences of each module-global binding whose name the
         // module enclosing it (host module plus file-internal nested `module`s)
         // actually defines at top level. The `workspace_defines` gate matches exactly
-        // what the workspace tier of `resolve` fires on, so a plain file-scope
-        // global (`x = 1`) or an import the harvester skips is left out, keeping
-        // this in lockstep with go-to-definition.
+        // what the workspace tier of `resolve` fires on, keeping the reference
+        // index and go-to-definition in sync.
         for (i, binding) in self.model.bindings().iter().enumerate() {
             if !self.model.scope(binding.scope).kind.is_global() {
                 continue;
@@ -982,17 +999,26 @@ impl<'a, P: PackageSource + ?Sized> Resolver<'a, P> {
         offset: TextSize,
         namespace: Namespace,
     ) -> bool {
-        if !module_defines(module, wanted, namespace) {
-            return false;
+        if namespace == Namespace::Macro {
+            return module_has_indexed_name(module, wanted, namespace);
         }
+        if module_declares_type_or_const(module, wanted)
+            || module.globals.iter().any(|name| name == wanted.as_str())
+        {
+            return true;
+        }
+        // Qualified methods belong to their target function and add no binding
+        // to the enclosing module.
+        let Some(group) = module
+            .functions
+            .iter()
+            .find(|group| group.owner.is_none() && group.name == wanted.as_str())
+        else {
+            return false;
+        };
         // Generated overloads alone do not establish a new binding over an
         // imported type. Explicit function declarations still mask its exports.
-        namespace != Namespace::Value
-            || module_declares_type_or_const(module, wanted)
-            || module.functions.iter().any(|group| {
-                group.name == wanted.as_str()
-                    && group.methods.iter().any(|method| !method.is_generated)
-            })
+        group.methods.iter().any(|method| !method.is_generated)
             || !self
                 .export_provider(wanted, offset)
                 .is_some_and(|(_, provider)| module_declares_type_or_const(&provider, wanted))
@@ -1216,11 +1242,64 @@ pub(crate) fn resolve_module<P: PackageSource + ?Sized>(
     packages: &P,
     path: &str,
 ) -> Option<ModuleIndexHandle> {
-    let mut components = path.split('.');
-    let pkg = packages.package(components.next()?)?;
-    let rest: ModulePath = components.map(SmolStr::new).collect();
-    module_at(&pkg.root, &rest)?;
-    Some(ModuleIndexHandle { pkg, rest })
+    let path: ModulePath = path.split('.').map(SmolStr::new).collect();
+    resolve_module_parts(packages, &path)
+}
+
+pub(crate) fn resolve_module_parts<P: PackageSource + ?Sized>(
+    packages: &P,
+    path: &[SmolStr],
+) -> Option<ModuleIndexHandle> {
+    let (head, rest) = path.split_first()?;
+    let pkg = packages.package(head)?;
+    module_at(&pkg.root, rest)?;
+    Some(ModuleIndexHandle {
+        pkg,
+        rest: rest.to_vec(),
+    })
+}
+
+/// A function declaration and the paths through which it is re-exported.
+pub(crate) struct LibraryFunction {
+    pub declaration: ModuleIndexHandle,
+    /// The declaring module and name come first.
+    pub targets: Vec<(ModulePath, SmolStr)>,
+}
+
+/// Follow explicit re-exports to a module that declares this function.
+pub(crate) fn library_function_owner<P: PackageSource + ?Sized>(
+    packages: &P,
+    mut owner: ModulePath,
+    mut name: SmolStr,
+) -> Option<LibraryFunction> {
+    let mut targets = Vec::new();
+    while !targets.contains(&(owner.clone(), name.clone())) {
+        let module = resolve_module_parts(packages, &owner)?;
+        targets.push((owner, name.clone()));
+        if module.globals.iter().any(|global| global == name.as_str())
+            || module_declares_type_or_const(&module, &name)
+        {
+            return None;
+        }
+        if let Some(target) = module.import_paths.get(name.as_str()) {
+            let (member, path) = target.split_last()?;
+            owner = path.iter().map(SmolStr::new).collect();
+            name = SmolStr::new(member);
+        } else if module
+            .functions
+            .iter()
+            .any(|group| group.owner.is_none() && group.name == name.as_str())
+        {
+            targets.reverse();
+            return Some(LibraryFunction {
+                declaration: module,
+                targets,
+            });
+        } else {
+            return None;
+        }
+    }
+    None
 }
 
 /// A resolved module that keeps its package `Arc` alive while consumers borrow
@@ -1267,16 +1346,15 @@ fn module_exports(module: &ModuleIndex, wanted: &SmolStr) -> bool {
         .any(|e| e.visibility == Visibility::Exported && e.name == wanted.as_str())
 }
 
-/// Whether `module` *defines* `wanted` at top level (a function, type, or const
-/// in [`Namespace::Value`]; a macro in [`Namespace::Macro`]). Unlike
-/// [`module_exports`], visibility is irrelevant: within a module every top-level
-/// binding is a global its own files see, exported or not. Names are stored bare
-/// for values and `@`-prefixed for macros, matching `wanted`.
-fn module_defines(module: &ModuleIndex, wanted: &SmolStr, namespace: Namespace) -> bool {
+/// Whether the harvest has a top-level entry named `wanted`. For a qualified
+/// reference, an extension group is evidence that the target may be accessible
+/// through the module, for example via an implicit Base import.
+fn module_has_indexed_name(module: &ModuleIndex, wanted: &SmolStr, namespace: Namespace) -> bool {
     match namespace {
         Namespace::Value => {
             module.functions.iter().any(|f| f.name == wanted.as_str())
                 || module_declares_type_or_const(module, wanted)
+                || module.globals.iter().any(|name| name == wanted.as_str())
         }
         Namespace::Macro => module.macros.iter().any(|m| m.name == wanted.as_str()),
     }
@@ -1307,16 +1385,18 @@ fn imported_names(module: &ModuleIndex, namespace: Namespace) -> Vec<SmolStr> {
 }
 
 /// Every name `module` defines at top level in `namespace`, as it would be typed
-/// (macros keep `@`), in definition order. The completion counterpart of
-/// [`module_defines`].
+/// (macros keep `@`), in definition order. The workspace tier filters these
+/// through [`Resolver::workspace_defines`].
 fn defined_names(module: &ModuleIndex, namespace: Namespace) -> Vec<SmolStr> {
     match namespace {
         Namespace::Value => module
             .functions
             .iter()
+            .filter(|f| f.owner.is_none())
             .map(|f| f.name.as_str())
             .chain(module.types.iter().map(|t| t.name.as_str()))
             .chain(module.consts.iter().map(|c| c.name.as_str()))
+            .chain(module.globals.iter().map(String::as_str))
             .map(SmolStr::new)
             .collect(),
         Namespace::Macro => module
@@ -1433,6 +1513,8 @@ mod tests {
                 submodules,
                 usings: Vec::new(),
                 imported_names: Vec::new(),
+                import_paths: Default::default(),
+                globals: Default::default(),
             },
             members: Vec::new(),
             member_modules: Default::default(),
@@ -1461,6 +1543,8 @@ mod tests {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         }
     }
 
@@ -2054,13 +2138,15 @@ mod tests {
         assert_eq!(
             resolve_ws("g() = Foo.thing()", "Foo", &lib, Some(ws.clone())),
             Resolution::WorkspaceImport {
-                name: SmolStr::new("Foo")
+                name: SmolStr::new("Foo"),
+                target: None,
             }
         );
         assert_eq!(
             resolve_ws("g() = baz()", "baz", &lib, Some(ws)),
             Resolution::WorkspaceImport {
-                name: SmolStr::new("baz")
+                name: SmolStr::new("baz"),
+                target: None,
             }
         );
     }
@@ -2167,6 +2253,39 @@ mod tests {
                 module: Vec::new(),
                 name: SmolStr::new("dup")
             }
+        );
+    }
+
+    #[test]
+    fn workspace_extension_leaves_the_base_binding_visible() {
+        let mut ws = (*workspace_pkg("MyPkg", &[], &[])).clone();
+        let parsed = crate::parser::parse("Base.size(x::Thing) = ()\n");
+        ws.root.functions = crate::index::harvest_tree(&parsed.cst).functions;
+        let lib = library(&[package("Base", &["size"])]);
+        let model = model_of("size(x, 1)");
+        let resolver = Resolver::new(&model, &lib).with_workspace(Some((Arc::new(ws), Vec::new())));
+
+        assert_eq!(
+            resolver.resolve("size", 0.into(), Namespace::Value),
+            Resolution::System {
+                module: "Base".into(),
+                name: "size".into(),
+            }
+        );
+        let candidate = resolver
+            .visible(0.into(), Namespace::Value)
+            .into_iter()
+            .find(|candidate| candidate.name == "size")
+            .unwrap();
+        assert_eq!(
+            candidate.source,
+            Source::System {
+                module: "Base".into()
+            }
+        );
+        assert_eq!(
+            resolver.qualified_name_exists(&["MyPkg".into(), "size".into()], Namespace::Value),
+            Some(true)
         );
     }
 

@@ -99,6 +99,11 @@ pub struct ModuleIndex {
     /// as module globals. Excludes a `using X`'s export *surface*, which lives
     /// in [`usings`](Self::usings).
     pub imported_names: Vec<String>,
+    /// Absolute import targets keyed by the name bound here. An empty path
+    /// records a relative, interpolated, or ambiguous import.
+    pub import_paths: BTreeMap<String, Vec<String>>,
+    /// Names introduced by plain module-level assignments.
+    pub globals: Vec<String>,
 }
 
 /// One whole-module `using X.Y` clause harvested from a module's files. Mirrors
@@ -115,12 +120,19 @@ pub struct ModuleUsing {
 }
 
 impl ModuleIndex {
-    /// Every [`FunctionGroup`] in this module tree extending `owner.name`
-    /// (`Base.show(io, x) = ...` harvested with `owner == ["Base"]`). The whole
-    /// tree is walked because a Julia method extension is global: an extension
-    /// in any nested module adds a method to the owner's function. Matching is
-    /// textual against the as-written path, so `Base.Multimedia.display` does
-    /// not surface under `Base.display`.
+    pub(crate) fn record_import_path(&mut self, name: String, path: Vec<String>) {
+        self.import_paths
+            .entry(name)
+            .and_modify(|previous| {
+                if *previous != path {
+                    previous.clear();
+                }
+            })
+            .or_insert(path);
+    }
+
+    /// Methods extending a function anywhere in this module tree. Qualifiers
+    /// use the import bindings of the module containing the definition.
     pub fn extension_groups<'m>(&'m self, owner: &[&str], name: &str) -> Vec<&'m FunctionGroup> {
         let mut groups = Vec::new();
         self.collect_extension_groups(owner, name, &mut groups);
@@ -133,14 +145,34 @@ impl ModuleIndex {
         name: &str,
         groups: &mut Vec<&'m FunctionGroup>,
     ) {
-        groups.extend(self.functions.iter().filter(|g| {
-            g.name == name
-                && g.owner
-                    .as_ref()
-                    .is_some_and(|o| o.iter().map(String::as_str).eq(owner.iter().copied()))
+        groups.extend(self.functions.iter().filter(|group| {
+            if let Some(qualifier) = &group.owner {
+                let Some((head, tail)) = qualifier.split_first() else {
+                    return false;
+                };
+                let prefix = self
+                    .import_paths
+                    .get(head)
+                    .map(Vec::as_slice)
+                    .unwrap_or_else(|| std::slice::from_ref(head));
+                group.name == name
+                    && !prefix.is_empty()
+                    && prefix
+                        .iter()
+                        .chain(tail)
+                        .map(String::as_str)
+                        .eq(owner.iter().copied())
+            } else {
+                self.import_paths
+                    .get(&group.name)
+                    .and_then(|target| target.split_last())
+                    .is_some_and(|(member, path)| {
+                        member == name && path.iter().map(String::as_str).eq(owner.iter().copied())
+                    })
+            }
         }));
-        for sub in &self.submodules {
-            sub.collect_extension_groups(owner, name, groups);
+        for submodule in &self.submodules {
+            submodule.collect_extension_groups(owner, name, groups);
         }
     }
 

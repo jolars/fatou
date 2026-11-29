@@ -247,6 +247,8 @@ mod tests {
                 submodules: Vec::new(),
                 usings: Vec::new(),
                 imported_names: Vec::new(),
+                import_paths: Default::default(),
+                globals: Default::default(),
             },
             members: Vec::new(),
             member_modules: Default::default(),

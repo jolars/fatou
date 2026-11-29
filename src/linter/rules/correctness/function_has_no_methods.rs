@@ -135,7 +135,11 @@ impl Rule for FunctionHasNoMethods {
             if let Some(root) = workspace_root {
                 table.collect(root, name);
             }
-            if !table.saw_placeholder || table.saw_method || table.saw_type || table.declared_api {
+            if !table.saw_placeholder
+                || table.saw_method
+                || table.saw_other_binding
+                || table.declared_api
+            {
                 continue;
             }
 
@@ -157,9 +161,8 @@ struct DeclarationScan {
     saw_placeholder: bool,
     /// A method with a body exists: the call has something to dispatch to.
     saw_method: bool,
-    /// A same-named type exists: the call may be a constructor, whose implicit
-    /// and inner methods the harvest does not record.
-    saw_type: bool,
+    /// An assignment or type declaration can supply the callable.
+    saw_other_binding: bool,
     /// The name is `export`ed or declared `public`: an interface hook others
     /// are meant to implement.
     declared_api: bool,
@@ -178,9 +181,8 @@ impl DeclarationScan {
                 }
             }
         }
-        if module.types.iter().any(|t| t.name == name) {
-            self.saw_type = true;
-        }
+        self.saw_other_binding |= module.types.iter().any(|t| t.name == name)
+            || module.globals.iter().any(|global| global == name);
         if module.exports.iter().any(|e| e.name == name) {
             self.declared_api = true;
         }
@@ -242,6 +244,8 @@ mod tests {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         };
         Arc::new(PackageIndex {
             name: "MyPkg".to_string(),

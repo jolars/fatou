@@ -29,8 +29,7 @@ use crate::index::{FunctionGroup, ModuleIndex, PackageIndex};
 use crate::parser::parse;
 use crate::parser::parse_with_options;
 use crate::resolve::{
-    ModulePath, Namespace, PackageSource, Resolution, Resolver, module_at, resolve_module,
-    resolve_submodule,
+    ModulePath, Namespace, PackageSource, Resolution, Resolver, module_at, resolve_submodule,
 };
 use crate::semantic::{BindingId, BindingKind, SemanticModel};
 use crate::text::{LineIndex, PositionEncoding, TextBuffer};
@@ -227,16 +226,17 @@ fn render_free_read<P: PackageSource>(
             let pkg = &workspace.as_ref()?.0;
             render_library_symbol(module_at(&pkg.root, &module)?, &name)
         }
-        Resolution::System { module, name } => {
-            let pkg = packages.package(&module)?;
-            render_library_symbol(&pkg.root, &name)
+        Resolution::System { module, name } | Resolution::Using { module, name } => {
+            let path: ModulePath = module.split('.').map(SmolStr::new).collect();
+            render_qualified_symbol(packages, workspace.as_ref(), &path, &name)
         }
-        Resolution::Using { module, name } => {
-            let target = resolve_module(packages, &module)?;
-            render_library_symbol(&target, &name)
+        Resolution::WorkspaceImport {
+            target: Some(target),
+            ..
+        } => {
+            let (name, module_path) = target.split_last()?;
+            render_qualified_symbol(packages, workspace.as_ref(), module_path, name)
         }
-        // A sibling file's module-level import: its source module is not
-        // recorded, so nothing to render.
         Resolution::Script { .. }
         | Resolution::Ambiguous
         | Resolution::WorkspaceImport { .. }
@@ -244,7 +244,7 @@ fn render_free_read<P: PackageSource>(
     }
 }
 
-/// Render a qualified read (`Foo.bar`): the target module's symbol, with
+/// Render a library symbol with a resolved module path (`Foo.bar`), with
 /// workspace methods extending it (`Foo.bar(x) = ...` harvested with `owner`)
 /// merged into the rendered method group. The module walk is best-effort — an
 /// unindexed target package still renders the extensions alone. Macro reads
@@ -477,6 +477,8 @@ mod tests {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         }
     }
 
@@ -753,7 +755,7 @@ mod tests {
             let mut workspace =
                 crate::index::harvest_tree(&parse("Creatures.Animal(x::String) = x\n").cst);
             workspace.name = "MyPkg".into();
-            let value = hover_qualified(
+            let value = hover_with_library(
                 "x::Creatures.Animal",
                 "Creatures.Ani",
                 &lib,
@@ -792,8 +794,8 @@ mod tests {
         let mut workspace =
             crate::index::harvest_tree(&parse("Aliases.Alias(x::String) = x\n").cst);
         workspace.name = "MyPkg".into();
-        let value =
-            hover_qualified("x::Aliases.Alias", "Aliases.Ali", &lib, package(workspace)).unwrap();
+        let value = hover_with_library("x::Aliases.Alias", "Aliases.Ali", &lib, package(workspace))
+            .unwrap();
         assert!(value.contains("Alias = Vector{Int}"), "{value}");
         assert!(value.contains("An integer vector."), "{value}");
     }
@@ -834,9 +836,8 @@ mod tests {
         assert!(value.contains("The norm."), "{value}");
     }
 
-    /// [`hover_ws`] with a library map too, for qualified reads that merge
-    /// workspace extension methods.
-    fn hover_qualified(
+    /// [`hover_ws`] with a library map too, for reads that merge extension methods.
+    fn hover_with_library(
         src: &str,
         needle: &str,
         lib: &BTreeMap<String, Arc<PackageIndex>>,
@@ -863,7 +864,7 @@ mod tests {
     }
 
     #[test]
-    fn qualified_read_merges_workspace_extension_methods() {
+    fn library_read_merges_workspace_extension_methods() {
         let mut base = module("Base", &["show"]);
         base.functions.push(FunctionGroup {
             name: "show".into(),
@@ -872,11 +873,37 @@ mod tests {
             doc: doc("Write a representation."),
         });
         let lib = library(vec![package(base)]);
-        let value =
-            hover_qualified("Base.show(io, 2)", "Base.sh", &lib, extending_workspace()).unwrap();
-        assert!(value.contains("show(io)"), "{value}");
-        assert!(value.contains("show(io, x)"), "{value}");
-        assert!(value.contains("Write a representation."), "{value}");
+        for source in ["Base.show(io, 2)", "show(io, 2)", "using Base\nshow(io, 2)"] {
+            let value = hover_with_library(source, "sh", &lib, extending_workspace()).unwrap();
+            assert!(value.contains("show(io)"), "{source}: {value}");
+            assert!(value.contains("show(io, x)"), "{source}: {value}");
+            assert!(
+                value.contains("Write a representation."),
+                "{source}: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn sibling_import_renders_an_extension_defined_through_an_alias() {
+        let mut base = module("Base", &["show"]);
+        base.functions.push(FunctionGroup {
+            name: "show".into(),
+            owner: None,
+            methods: vec![method(&["io"])],
+            doc: None,
+        });
+        let lib = library(vec![package(base)]);
+        let mut root = crate::index::harvest_tree(
+            &parse("import Base: show as display_it\nimport Base as B\nB.show(io, x) = 1\n").cst,
+        );
+        root.name = "MyPkg".into();
+        for source in ["display_it(io, 2)", "show(io, 2)"] {
+            let value =
+                hover_with_library(source, &source[..2], &lib, package(root.clone())).unwrap();
+            assert!(value.contains("show(io)"), "{value}");
+            assert!(value.contains("show(io, x)"), "{value}");
+        }
     }
 
     #[test]
@@ -884,7 +911,7 @@ mod tests {
         // No `Base` index loaded: the extension methods still render alone.
         let lib = library(vec![]);
         let value =
-            hover_qualified("Base.show(io, 2)", "Base.sh", &lib, extending_workspace()).unwrap();
+            hover_with_library("Base.show(io, 2)", "Base.sh", &lib, extending_workspace()).unwrap();
         assert!(value.contains("show(io, x)"), "{value}");
     }
 

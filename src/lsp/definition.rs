@@ -374,6 +374,16 @@ fn qualified_locations<P: PackageSource>(
     let Some((name, module_path)) = q.path.split_last() else {
         return Vec::new();
     };
+    library_read_locations(packages, workspace, module_path, name, encoding)
+}
+
+fn library_read_locations<P: PackageSource>(
+    packages: &P,
+    workspace: Option<&(Arc<PackageIndex>, ModulePath)>,
+    module_path: &[SmolStr],
+    name: &str,
+    encoding: PositionEncoding,
+) -> Vec<Location> {
     let mut sites = workspace_extension_sites(packages, workspace, module_path, name);
     if let Some(head) = module_path.first() {
         let pkg = workspace
@@ -497,27 +507,21 @@ fn free_read_locations<P: PackageSource>(
             };
             library_locations(packages, &pkg, host, &name, encoding)
         }
-        // A bare read resolving through the implicit Base/Core tier *is* the
-        // library function, so workspace methods extending it are among its
-        // definition sites too (the Workspace tier only sees the file's host
-        // module, so an extension in a sibling module lands here).
-        Resolution::System { module, name } => {
-            let mut sites = workspace_extension_sites(
-                packages,
-                workspace.as_ref(),
-                std::slice::from_ref(&module),
-                &name,
-            );
-            if let Some(pkg) = packages.package(&module) {
-                sites.extend(library_def_sites(packages, &pkg, &pkg.root, &name));
-            }
-            site_locations(sites, encoding)
+        // A library function includes workspace methods extending it from any
+        // module.
+        Resolution::System { module, name } | Resolution::Using { module, name } => {
+            let path: ModulePath = module.split('.').map(SmolStr::new).collect();
+            library_read_locations(packages, workspace.as_ref(), &path, &name, encoding)
         }
-        Resolution::Using { module, name } => {
-            library_from_using(packages, &module, &name, encoding)
+        Resolution::WorkspaceImport {
+            target: Some(target),
+            ..
+        } => {
+            let Some((name, module_path)) = target.split_last() else {
+                return Vec::new();
+            };
+            library_read_locations(packages, workspace.as_ref(), module_path, name, encoding)
         }
-        // A sibling file's module-level import: navigation to the `import` site
-        // is deferred, so no definition location.
         Resolution::Script { .. }
         | Resolution::Ambiguous
         | Resolution::WorkspaceImport { .. }
@@ -525,10 +529,8 @@ fn free_read_locations<P: PackageSource>(
     }
 }
 
-/// Find the module a whole-module `using` brings in and locate `name`'s
-/// definition sites in it. `module` is the full path returned by the resolver.
-/// `sites_for` selects the definition kinds a consumer needs without repeating
-/// the module lookup.
+/// Locate `name`'s definition sites in the library module returned by the
+/// resolver. `sites_for` selects the definition kinds a consumer needs.
 fn using_def_sites<P: PackageSource>(
     packages: &P,
     module: &str,
@@ -566,19 +568,6 @@ pub(crate) fn using_type_def_site<P: PackageSource>(
     })
     .into_iter()
     .next()
-}
-
-/// [`using_def_sites`] materialized into [`Location`]s, for go-to-definition.
-fn library_from_using<P: PackageSource>(
-    packages: &P,
-    module: &str,
-    name: &str,
-    encoding: PositionEncoding,
-) -> Vec<Location> {
-    site_locations(
-        using_def_sites(packages, module, name, library_def_sites),
-        encoding,
-    )
 }
 
 /// The on-disk definition sites of a library symbol: its [`DefLocation`]s in
@@ -1470,22 +1459,54 @@ mod tests {
 
     #[test]
     fn bare_base_name_includes_workspace_extension() {
-        // A bare `show` resolving through the implicit Base tier is
-        // `Base.show`, so the workspace extension is among its sites. The
-        // extension lives in a submodule so the workspace tier (which only
-        // sees the file's host module) cannot answer first.
-        let fx = extension_fixture("module MyPkg\nmodule Inner\nBase.show(io, x) = 1\nend\nend\n");
-        let locs = def_at("show|(1)", &fx.lib);
-        assert_eq!(locs.len(), 2, "{locs:?}");
-        assert!(
-            locs.iter()
-                .any(|l| to_path(&l.uri) == Some(fx.base_entry.clone())),
-            "{locs:?}"
+        for extension in [
+            "Base.show(io, x) = 1",
+            "module Inner\nBase.show(io, x) = 1\nend",
+        ] {
+            let fx = extension_fixture(&format!("module MyPkg\n{extension}\nend\n"));
+            let uri = from_path(&fx.mypkg_entry).unwrap();
+            for (source, line) in [("show(1)", 0), ("using Base\nshow(1)", 1)] {
+                let locs = compute_definition(
+                    &uri,
+                    source,
+                    Position::new(line, 1),
+                    PositionEncoding::Utf16,
+                    &fx.lib,
+                );
+                assert_eq!(locs.len(), 2, "{extension}: {source}: {locs:?}");
+                assert!(
+                    locs.iter()
+                        .any(|l| to_path(&l.uri) == Some(fx.base_entry.clone())),
+                    "{locs:?}"
+                );
+                assert!(
+                    locs.iter()
+                        .any(|l| to_path(&l.uri) == Some(fx.mypkg_entry.clone())),
+                    "{locs:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sibling_import_and_module_alias_keep_library_extensions_navigable() {
+        let fx = extension_fixture(
+            "module MyPkg\nimport Base: show\nimport Base as B\nB.show(io, x) = 1\nend\n",
         );
+        let uri = from_path(&fx.mypkg_entry).unwrap();
+        let locations = compute_definition(
+            &uri,
+            "show(1)",
+            Position::new(0, 1),
+            PositionEncoding::Utf16,
+            &fx.lib,
+        );
+        assert_eq!(locations.len(), 2, "{locations:?}");
+        assert!(locations.iter().any(|loc| loc.uri == uri));
         assert!(
-            locs.iter()
-                .any(|l| to_path(&l.uri) == Some(fx.mypkg_entry.clone())),
-            "{locs:?}"
+            locations
+                .iter()
+                .any(|loc| to_path(&loc.uri) == Some(fx.base_entry.clone()))
         );
     }
 

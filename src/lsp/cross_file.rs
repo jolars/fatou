@@ -158,6 +158,8 @@ pub(crate) mod test_support {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         };
         let members: Vec<PathBuf> = files.iter().map(|(rel, _)| member_path(rel)).collect();
         // No include structure: every member's host falls back to the root

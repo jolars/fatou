@@ -10,12 +10,11 @@
 //!
 //! Julia's open method tables make "which methods exist?" undecidable for a
 //! file in isolation, so every unknown *weakens* findings instead of
-//! inventing them. The method set is an over-approximation: all same-name
-//! groups in each consulted tree are unioned, qualified extensions
-//! (`Base.show(io, x) = ...`) included, so a method the rule cannot place
-//! precisely still clears the call. With the baked-in Base/Core snapshot
-//! (names without signatures) library calls simply find no methods and stay
-//! silent.
+//! inventing them. The file and workspace contribute an over-approximation of
+//! same-name groups. For library calls, the declaring module must supply
+//! harvested signatures, and loaded libraries can contribute extensions. The
+//! baked-in Base/Core snapshot contains only export names, so calls stay silent
+//! even when the workspace adds methods.
 //!
 //! The whole file is skipped when it calls an unmodeled `eval`/`@eval`, `include`s
 //! anything without a workspace context (or with a dynamic path), or
@@ -35,13 +34,15 @@
 
 use crate::ast::AstToken;
 use crate::index::harvest_tree;
-use crate::index::model::{Method, ModuleIndex, PackageIndex};
+use crate::index::model::{FunctionGroup, Method, ModuleIndex, PackageIndex};
 use crate::linter::diagnostic::Diagnostic;
 use crate::linter::rules::matchers::{self, CallShape};
 use crate::linter::rules::{Example, Rule, RuleContext};
-use crate::resolve::{Namespace, Resolution};
-use crate::semantic::{BindingKind, LoadKind};
+use crate::resolve::{Namespace, Resolution, library_function_owner};
+use crate::semantic::BindingKind;
 use crate::syntax::SyntaxKind;
+use smol_str::SmolStr;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 pub struct CallArity;
@@ -96,7 +97,7 @@ impl Rule for CallArity {
         let scan = ctx.file_scan();
         let file_index = harvest_tree(ctx.root);
         let workspace_root = resolution.workspace.as_ref().map(|(pkg, _)| &pkg.root);
-        let library = library_packages(ctx, resolution.packages);
+        let library = library_packages(ctx, workspace_root, resolution.packages);
 
         for node in ctx.root.descendants() {
             if node.kind() != SyntaxKind::CALL_EXPR {
@@ -124,12 +125,10 @@ impl Rule for CallArity {
                 continue;
             }
 
-            // The trees whose same-name groups may hold methods of this call's
-            // target, per resolution tier. A masked library function stays out
-            // of a file-resolved name's table, so local shadows keep their
-            // own arity.
+            // Use the resolution tier to decide which trees can contribute
+            // methods. Local and workspace bindings keep their own arity.
             let offset = node.text_range().start();
-            let mut roots: Vec<&ModuleIndex> = Vec::new();
+            let mut table = MethodTable::default();
             match resolver.resolve(name, offset, Namespace::Value) {
                 Resolution::Binding(id) => {
                     let binding = ctx.model.binding(id);
@@ -141,22 +140,58 @@ impl Rule for CallArity {
                         continue;
                     }
                 }
-                Resolution::Workspace { .. } => {}
-                Resolution::Using { .. } | Resolution::System { .. } => {
-                    roots.extend(library.iter().map(|pkg| &pkg.root));
+                Resolution::Workspace { .. } => {
+                    if resolver
+                        .workspace_module_at(offset)
+                        .is_some_and(|module| module.globals.iter().any(|global| global == name))
+                    {
+                        continue;
+                    }
                 }
-                // A sibling file's module-level import names an external
-                // function whose source module we do not record; skip arity.
+                Resolution::Using { module, .. } | Resolution::System { module, .. } => {
+                    let path = module.split('.').map(SmolStr::new).collect();
+                    let Some(function) =
+                        library_function_owner(resolution.packages, path, name.into())
+                    else {
+                        continue;
+                    };
+                    // The declaration anchors the table. Extension methods
+                    // can then contribute through any known re-export.
+                    table.collect_module(&function.declaration, &function.targets[0].1);
+                    if table.methods.is_empty() {
+                        continue;
+                    }
+                    let provider = &function.declaration.pkg;
+                    for (path, member) in &function.targets {
+                        let owner: Vec<_> = path.iter().map(SmolStr::as_str).collect();
+                        for pkg in library
+                            .iter()
+                            .filter(|pkg| pkg.name != provider.name)
+                            .chain(std::iter::once(provider))
+                        {
+                            for group in pkg.root.extension_groups(&owner, member) {
+                                table.collect_group(group);
+                            }
+                        }
+                        if let Some(root) = workspace_root {
+                            for group in root.extension_groups(&owner, member) {
+                                table.collect_group(group);
+                            }
+                        }
+                        for group in file_index.extension_groups(&owner, member) {
+                            table.collect_group(group);
+                        }
+                    }
+                }
+                // An explicit import can extend an external function through
+                // an unqualified method definition.
                 Resolution::WorkspaceImport { .. }
                 | Resolution::Script { .. }
                 | Resolution::Ambiguous => continue,
                 Resolution::Unresolved => continue, // `undefined-name`'s business
             }
-            roots.push(&file_index);
-            roots.extend(workspace_root);
-
-            let mut table = MethodTable::default();
-            for root in roots {
+            table.collect(&file_index, name);
+            if let Some(root) = workspace_root {
                 table.collect(root, name);
             }
             // A same-named type means constructors (implicit ones invisible
@@ -220,33 +255,47 @@ impl Rule for CallArity {
     }
 }
 
-/// The harvested packages whose trees may carry methods of a library-resolved
-/// name: Base and Core (the implicit tier) plus every whole-module `using`'d
-/// package — any of them may extend any function.
+/// Libraries loaded by this source and its workspace. A load anywhere in the
+/// package can make extensions available to calls in sibling files.
 fn library_packages(
     ctx: &RuleContext<'_>,
+    workspace: Option<&ModuleIndex>,
     packages: &dyn crate::resolve::PackageSource,
 ) -> Vec<Arc<PackageIndex>> {
-    let mut seen: Vec<String> = Vec::new();
+    let mut seen = HashSet::new();
     let mut out = Vec::new();
-    let mut add = |name: &str, out: &mut Vec<Arc<PackageIndex>>| {
-        if seen.iter().any(|n| n == name) {
-            return;
-        }
-        seen.push(name.to_string());
-        if let Some(pkg) = packages.package(name) {
+    let mut add = |name: &str| {
+        if seen.insert(name.to_string())
+            && let Some(pkg) = packages.package(name)
+        {
             out.push(pkg);
         }
     };
-    add("Base", &mut out);
-    add("Core", &mut out);
+    add("Base");
+    add("Core");
     for load in ctx.model.module_loads() {
-        if load.kind != LoadKind::Using || load.items.is_some() {
-            continue;
+        if load.path.leading_dots == 0
+            && !load.path.interpolated
+            && let Some(first) = load.path.components.first()
+        {
+            add(first);
         }
-        if let Some(first) = load.path.components.first() {
-            add(first, &mut out);
+    }
+    let mut modules: Vec<_> = workspace.into_iter().collect();
+    while let Some(module) = modules.pop() {
+        for path in module.import_paths.values() {
+            if let Some(name) = path.first() {
+                add(name);
+            }
         }
+        for using in &module.usings {
+            if using.leading_dots == 0
+                && let Some(name) = using.components.first()
+            {
+                add(name);
+            }
+        }
+        modules.extend(&module.submodules);
     }
     out
 }
@@ -267,19 +316,32 @@ impl MethodTable {
     /// qualified extension in any nested module adds a method globally.
     fn collect(&mut self, module: &ModuleIndex, name: &str) {
         for group in module.functions.iter().filter(|g| g.name == name) {
-            for method in &group.methods {
-                if method.has_body {
-                    self.methods.push(method.clone());
-                } else {
-                    self.saw_placeholder = true;
-                }
-            }
+            self.collect_group(group);
         }
         if module.types.iter().any(|t| t.name == name) {
             self.saw_type = true;
         }
         for sub in &module.submodules {
             self.collect(sub, name);
+        }
+    }
+    fn collect_module(&mut self, module: &ModuleIndex, name: &str) {
+        for group in module
+            .functions
+            .iter()
+            .filter(|g| g.owner.is_none() && g.name == name)
+        {
+            self.collect_group(group);
+        }
+    }
+
+    fn collect_group(&mut self, group: &FunctionGroup) {
+        for method in &group.methods {
+            if method.has_body {
+                self.methods.push(method.clone());
+            } else {
+                self.saw_placeholder = true;
+            }
         }
     }
 }
@@ -362,8 +424,7 @@ fn render_accepted(arities: &[Arity]) -> String {
 mod tests {
     use super::*;
     use crate::index::model::{
-        DefLocation, ExportedName, FunctionGroup, ModuleIndex, PackageIndex, Param, Span,
-        Visibility,
+        DefLocation, ExportedName, ModuleIndex, PackageIndex, Param, Span, Visibility,
     };
     use crate::linter::rules::ResolutionContext;
     use crate::semantic::SemanticModel;
@@ -414,6 +475,8 @@ mod tests {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         }
     }
 

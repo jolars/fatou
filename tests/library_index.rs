@@ -44,6 +44,8 @@ fn empty_package(name: &str) -> PackageIndex {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         },
         members: Vec::new(),
         member_modules: Default::default(),
@@ -515,6 +517,8 @@ fn nested_module_symbols_do_not_conflate_with_the_root() {
         submodules: Vec::new(),
         usings: Vec::new(),
         imported_names: Vec::new(),
+        import_paths: Default::default(),
+        globals: Default::default(),
     });
     // Membership derives from the include graph: the entry places `a.jl` at
     // the root and `sub.jl` inside `module Sub`.
@@ -595,6 +599,8 @@ fn file_internal_nested_module_symbols_are_attributed_to_that_module() {
         submodules: Vec::new(),
         usings: Vec::new(),
         imported_names: Vec::new(),
+        import_paths: Default::default(),
+        globals: Default::default(),
     });
     // Both files are included at the entry's top level, so each hosts at the
     // *root* module; `sub.jl` opens `Sub` inline, so its `f` belongs to `Sub`

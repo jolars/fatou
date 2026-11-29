@@ -299,6 +299,12 @@ fn merge_index(acc: &mut PackageIndex, other: PackageIndex) {
         root.doc = other.root.doc.clone();
     }
     root.exports.extend(other.root.exports);
+    root.globals.extend(other.root.globals);
+    root.imported_names.extend(other.root.imported_names);
+    root.usings.extend(other.root.usings);
+    for (name, path) in other.root.import_paths {
+        root.record_import_path(name, path);
+    }
     root.types.extend(other.root.types);
     root.consts.extend(other.root.consts);
     root.macros.extend(other.root.macros);
@@ -370,6 +376,8 @@ fn synthetic_index(name: &str, list: &str) -> PackageIndex {
             submodules: Vec::new(),
             usings: Vec::new(),
             imported_names: Vec::new(),
+            import_paths: Default::default(),
+            globals: Default::default(),
         },
         members: Vec::new(),
         member_modules: Default::default(),
