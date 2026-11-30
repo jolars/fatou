@@ -42,14 +42,13 @@
 {"slug":"js-0c461409","input":"while x < y \n a \n b \n end","expected":"(toplevel (while (call-i x < y) (block a b)))"}
 {"slug":"js-0c6aeaab","input":"+(a)^2","expected":"(toplevel (call-pre + (call-i a ^ 2)))"}
 {"slug":"js-0c6f7aa7","input":"[x y ; z w ;;; a b ; c d]","expected":"(toplevel (ncat-3 (nrow-1 (row x y) (row z w)) (nrow-1 (row a b) (row c d))))"}
-{"slug":"js-0dd0ab8a","input":"module A end","expected":"(toplevel (module v\"1.15.0\" A (block)))"}
+{"slug":"js-0dd0ab8a","input":"module A end","expected":"(toplevel (module A (block)))"}
 {"slug":"js-0e0b82d8","input":"\"a $foo b\"","expected":"(toplevel (string \"a \" foo \" b\"))"}
 {"slug":"js-0e1915ed","input":"begin x end::T","expected":"(toplevel (::-i (block x) T))"}
 {"slug":"js-0e5c696e","input":"function f \n\n end","expected":"(toplevel (function f))"}
 {"slug":"js-0ed0f9f1","input":"```\n x\n y```","expected":"(toplevel (cmdstring-s-r \"x\\n\" \"y\"))"}
 {"slug":"js-0f276ebf","input":"(1 + @foo x\n + 2)","expected":"(toplevel (call-i 1 + (macrocall (macro_name foo) x) 2))"}
 {"slug":"js-0f48ee8b","input":"'\\xce\\xb1'","expected":"(toplevel (char 'α'))"}
-{"slug":"js-0f66c978","input":"@VERSION","expected":"(toplevel (macrocall (macro_name VERSION) v\"1.15.0\"))"}
 {"slug":"js-0f96a7fe","input":"function f()::T    end","expected":"(toplevel (function (::-i (call f) T) (block)))"}
 {"slug":"js-100fb985","input":"@S[a,b]","expected":"(toplevel (macrocall (macro_name S) (vect a b)))"}
 {"slug":"js-107798e5","input":"\"a $(x + y) b\"","expected":"(toplevel (string \"a \" (call-i x + y) \" b\"))"}
@@ -70,7 +69,7 @@
 {"slug":"js-147fac91","input":"a :< b","expected":"(toplevel (call-i a (error : <) b))"}
 {"slug":"js-14ebe56a","input":"break","expected":"(toplevel (break))"}
 {"slug":"js-16406744","input":"r\"\"\"\n x\\\n y\"\"\"","expected":"(toplevel (macrocall @r_str (string-s-r \"x\\\\\\n\" \"y\")))"}
-{"slug":"js-1669b4f6","input":"module Mod\n public A, B \n end","expected":"(toplevel (module v\"1.15.0\" Mod (block (public A B))))"}
+{"slug":"js-1669b4f6","input":"module Mod\n public A, B \n end","expected":"(toplevel (module Mod (block (public A B))))"}
 {"slug":"js-16fc0b00","input":"[x y ; z w]","expected":"(toplevel (vcat (row x y) (row z w)))"}
 {"slug":"js-171fe9b8","input":"-1::T","expected":"(toplevel (::-i -1 T))"}
 {"slug":"js-17352b00","input":"(1 : @foo x\n y)","expected":"(toplevel (parens (call-i 1 : (macrocall (macro_name foo) x)) (error-t y)))"}
@@ -82,7 +81,7 @@
 {"slug":"js-18f5a4bd","input":"a .= b","expected":"(toplevel (.= a b))"}
 {"slug":"js-19111e49","input":"\"\"\" x\n y\"\"\"","expected":"(toplevel (string-s \" x\\n\" \"y\"))"}
 {"slug":"js-19118d9f","input":"$$a","expected":"(toplevel ($ ($ a)))"}
-{"slug":"js-193ad70e","input":"baremodule A end","expected":"(toplevel (module-bare v\"1.15.0\" A (block)))"}
+{"slug":"js-193ad70e","input":"baremodule A end","expected":"(toplevel (module-bare A (block)))"}
 {"slug":"js-1959a567","input":"$(a)->b","expected":"(toplevel (-> (tuple ($ a)) b))"}
 {"slug":"js-1983c3f9","input":"var\"x\"+","expected":"(toplevel (call-i (var x) + (error)))"}
 {"slug":"js-19e5c1d9","input":"global const x = 1","expected":"(toplevel (global (const (= x 1))))"}
@@ -140,7 +139,6 @@
 {"slug":"js-273c37c1","input":"struct A \n a \n b \n end","expected":"(toplevel (struct A (block a b)))"}
 {"slug":"js-27604c64","input":"A.@B.x","expected":"(toplevel (macrocall (. (. A (error-t) B) (macro_name (error-t) x))))"}
 {"slug":"js-2846887e","input":"-1.0f0","expected":"(toplevel -1.0f0)"}
-{"slug":"js-285976df","input":"@A.B.VERSION","expected":"(toplevel (macrocall (macro_name (. (. A B) VERSION)) v\"1.15.0\"))"}
 {"slug":"js-28712974","input":"(@foo x\n [1])","expected":"(toplevel (macrocall (macro_name foo) x (vect 1)))"}
 {"slug":"js-28af1263","input":"@+x y","expected":"(toplevel (macrocall (macro_name +) x y))"}
 {"slug":"js-28b460a4","input":"\"$((x for y in z))\"","expected":"(toplevel (string (generator x (iteration (in y z)))))"}
@@ -172,7 +170,7 @@
 {"slug":"js-325ce86b","input":"f.(a,b,)","expected":"(toplevel (dotcall-, f a b))"}
 {"slug":"js-328a1786","input":"function (f()::S) end","expected":"(toplevel (function (::-i (call f) S) (block)))"}
 {"slug":"js-329349f3","input":"x`str`","expected":"(toplevel (macrocall @x_cmd (cmdstring-r \"str\")))"}
-{"slug":"js-32a94876","input":"module A \n a \n b \n end","expected":"(toplevel (module v\"1.15.0\" A (block a b)))"}
+{"slug":"js-32a94876","input":"module A \n a \n b \n end","expected":"(toplevel (module A (block a b)))"}
 {"slug":"js-32d4edc0","input":"<: =","expected":"(toplevel (= <: (error)))"}
 {"slug":"js-32feecde","input":"import A.:+","expected":"(toplevel (import (importpath A (quote-: +))))"}
 {"slug":"js-32ffc37f","input":"```cmd```","expected":"(toplevel (cmdstring-s-r \"cmd\"))"}
@@ -196,7 +194,7 @@
 {"slug":"js-36619afa","input":"-0o22","expected":"(toplevel (call-pre - 0x12))"}
 {"slug":"js-36696d34","input":"[x","expected":"(toplevel (vect x (error-t)))"}
 {"slug":"js-369484c6","input":"function (x::T)() end","expected":"(toplevel (function (call (::-i x T)) (block)))"}
-{"slug":"js-37572fe9","input":"module Mod2\n a = 3; b = 6; public a, b\n end","expected":"(toplevel (module v\"1.15.0\" Mod2 (block (= a 3) (= b 6) (public a b))))"}
+{"slug":"js-37572fe9","input":"module Mod2\n a = 3; b = 6; public a, b\n end","expected":"(toplevel (module Mod2 (block (= a 3) (= b 6) (public a b))))"}
 {"slug":"js-3761c6a3","input":"+₁ x","expected":"(toplevel (call-pre (error +₁) x))"}
 {"slug":"js-37e605a6","input":"@foo (x)","expected":"(toplevel (macrocall (macro_name foo) x))"}
 {"slug":"js-380918b9","input":"=","expected":"(toplevel (error =))"}
@@ -206,7 +204,7 @@
 {"slug":"js-3941a123","input":"(x...;)","expected":"(toplevel (tuple-p (... x) (parameters)))"}
 {"slug":"js-3968b1ff","input":"global x,y","expected":"(toplevel (global x y))"}
 {"slug":"js-3972cc75","input":"a .~ b","expected":"(toplevel (dotcall-i a ~ b))"}
-{"slug":"js-39a1855a","input":"module M; export ⤈; end","expected":"(toplevel (module v\"1.15.0\" M (block (export ⤈))))"}
+{"slug":"js-39a1855a","input":"module M; export ⤈; end","expected":"(toplevel (module M (block (export ⤈))))"}
 {"slug":"js-39ae6e8d","input":"(x for a in as)","expected":"(toplevel (generator x (iteration (in a as))))"}
 {"slug":"js-39cda12f","input":":.=","expected":"(toplevel (quote-: (. =)))"}
 {"slug":"js-39f9affb","input":"if a end","expected":"(toplevel (if a (block)))"}
@@ -276,7 +274,7 @@
 {"slug":"js-48f62881","input":"+(\n;\n)","expected":"(toplevel (call + (parameters)))"}
 {"slug":"js-48fbbaa8","input":"@.. x","expected":"(toplevel (macrocall (macro_name ..) x))"}
 {"slug":"js-48fcad6c","input":"::g() = 1","expected":"(toplevel (= (::-pre (call g)) 1))"}
-{"slug":"js-491f0afc","input":"module M; public @a; end","expected":"(toplevel (module v\"1.15.0\" M (block (public (macro_name a)))))"}
+{"slug":"js-491f0afc","input":"module M; public @a; end","expected":"(toplevel (module M (block (public (macro_name a)))))"}
 {"slug":"js-49a3341c","input":"i = 1:10","expected":"(toplevel (= i (call-i 1 : 10)))"}
 {"slug":"js-49a6a8b9","input":"try \n x \n catch e \n y \n finally \n z end","expected":"(toplevel (try (block x) (catch e (block y)) (finally (block z))))"}
 {"slug":"js-49b36175","input":"try x catch end","expected":"(toplevel (try (block x) (catch □ (block))))"}
@@ -435,7 +433,7 @@
 {"slug":"js-793e9fa9","input":"x\"s\"y","expected":"(toplevel (macrocall @x_str (string-r \"s\") \"y\"))"}
 {"slug":"js-79b7f48e","input":"a - b - c","expected":"(toplevel (call-i (call-i a - b) - c))"}
 {"slug":"js-79e47594","input":"(@foo a\n)","expected":"(toplevel (macrocall (macro_name foo) a))"}
-{"slug":"js-7a07fde8","input":"module M; export @a; end","expected":"(toplevel (module v\"1.15.0\" M (block (export (macro_name a)))))"}
+{"slug":"js-7a07fde8","input":"module M; export @a; end","expected":"(toplevel (module M (block (export (macro_name a)))))"}
 {"slug":"js-7a0eec4b","input":"$a","expected":"(toplevel ($ a))"}
 {"slug":"js-7a161b5a","input":"+(;;)","expected":"(toplevel (call-pre + (block-p)))"}
 {"slug":"js-7a6211e2","input":"var\"\"","expected":"(toplevel (var ))"}
@@ -499,7 +497,7 @@
 {"slug":"js-8ad53fd6","input":"if a \n\n xx \n\n end","expected":"(toplevel (if a (block xx)))"}
 {"slug":"js-8af03d33","input":"(@foo [x, @bar a\n b])","expected":"(toplevel (macrocall (macro_name foo) (vect x (macrocall (macro_name bar) a) (error-t b))))"}
 {"slug":"js-8bf1e2ef","input":"$A.@x","expected":"(toplevel (macrocall (. ($ A) (macro_name x))))"}
-{"slug":"js-8cf24212","input":"module M; public ⤈; end","expected":"(toplevel (module v\"1.15.0\" M (block (public ⤈))))"}
+{"slug":"js-8cf24212","input":"module M; public ⤈; end","expected":"(toplevel (module M (block (public ⤈))))"}
 {"slug":"js-8d65be34","input":"a = 3; b = 6; public a, b","expected":"(toplevel (toplevel-; (= a 3) (= b 6) (public a b)))"}
 {"slug":"js-8d7158ba","input":"(@foo x\n ::T)","expected":"(toplevel (::-i (macrocall (macro_name foo) x) T))"}
 {"slug":"js-8d9eb6c2","input":"(@foo x\n &y)","expected":"(toplevel (call-i (macrocall (macro_name foo) x) & y))"}
@@ -533,7 +531,7 @@
 {"slug":"js-93e66c31","input":"\"a\\\n \tb\"","expected":"(toplevel (string \"a\" \"b\"))"}
 {"slug":"js-940e950a","input":"abstract type A end","expected":"(toplevel (abstract A))"}
 {"slug":"js-94281a65","input":"x <| y <| z","expected":"(toplevel (call-i x <| (call-i y <| z)))"}
-{"slug":"js-9480ed2a","input":"module $A end","expected":"(toplevel (module v\"1.15.0\" ($ A) (block)))"}
+{"slug":"js-9480ed2a","input":"module $A end","expected":"(toplevel (module ($ A) (block)))"}
 {"slug":"js-94a88047","input":"|=","expected":"(toplevel (error (op= |)))"}
 {"slug":"js-956e49ef","input":"`cmd`","expected":"(toplevel (cmdstring-r \"cmd\"))"}
 {"slug":"js-95bec496","input":"\"$x\"","expected":"(toplevel (string x))"}
@@ -810,11 +808,10 @@
 {"slug":"js-e110b7d5","input":"outer (x,y) = rhs","expected":"(toplevel (function-= (call outer (error-t) x y) rhs))"}
 {"slug":"js-e13fa52a","input":"√x","expected":"(toplevel (call-pre √ x))"}
 {"slug":"js-e151591c","input":"public export=true foo, bar","expected":"(toplevel (public export) (error-t = true foo ✘ bar))"}
-{"slug":"js-e16974cd","input":"module A \n \"x\"\na\n end","expected":"(toplevel (module v\"1.15.0\" A (block (doc (string \"x\") a))))"}
+{"slug":"js-e16974cd","input":"module A \n \"x\"\na\n end","expected":"(toplevel (module A (block (doc (string \"x\") a))))"}
 {"slug":"js-e197c4bd","input":"f() do\nend","expected":"(toplevel (call f (do (tuple) (block))))"}
 {"slug":"js-e256ee8e","input":"continue","expected":"(toplevel (continue))"}
 {"slug":"js-e26dee19","input":"x...","expected":"(toplevel (... x))"}
-{"slug":"js-e275a9e0","input":"A.B.@VERSION","expected":"(toplevel (macrocall (. (. A B) (macro_name VERSION)) v\"1.15.0\"))"}
 {"slug":"js-e27f8a68","input":"x <--> y","expected":"(toplevel (call-i x <--> y))"}
 {"slug":"js-e2ba8dc1","input":"(f() do x\n @foo a\n b\n end)","expected":"(toplevel (call f (do (tuple x) (block (macrocall (macro_name foo) a) b))))"}
 {"slug":"js-e2c9c2c6","input":"@A.doc x\ny","expected":"(toplevel (macrocall (macro_name (. A doc)) x y))"}
