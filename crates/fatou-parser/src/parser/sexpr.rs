@@ -19,14 +19,14 @@
 //! `(unsupported KIND)` sentinel so a gap stays loud rather than silently
 //! dropping content.
 
+use crate::parser::ParseOptions;
 use crate::parser::core::is_bare_signature_name;
 use crate::parser::diagnostics::{DiagnosticKind, ParseDiagnostic};
 use crate::parser::unescape::{StringDecodeError, decode_escape_into, string_chunks};
-use crate::parser::{ParseOptions, SyntaxEdition};
 use crate::syntax::{SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 use rowan::NodeOrToken;
 use std::borrow::Cow;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 
 use SyntaxKind::*;
 
@@ -37,7 +37,6 @@ use SyntaxKind::*;
 // thread-local set once at the entry point and queried by byte position at the
 // handful of sites that need them, rather than threaded through every signature.
 thread_local! {
-    static PROJ_OPTIONS: Cell<ParseOptions> = const { Cell::new(ParseOptions { syntax_edition: SyntaxEdition::LATEST }) };
     static PROJ_DIAGS: RefCell<Vec<(DiagnosticKind, usize, usize)>> =
         const { RefCell::new(Vec::new()) };
 }
@@ -51,25 +50,24 @@ thread_local! {
 /// pretty-print whitespace differences.
 ///
 /// Encodings follow the committed JuliaSyntax 2 oracle at syntax version 1.15.
-/// Explicit macro sigils become `macro_name` nodes, modules include that syntax
-/// version, and operator values retain their structural heads. This projection
-/// does not select a grammar edition for [`super::parse`].
+/// Explicit macro sigils become `macro_name` nodes, and operator values retain
+/// their structural heads.
 pub fn to_juliasyntax_sexpr(tree: &SyntaxNode, diags: &[ParseDiagnostic]) -> String {
-    to_juliasyntax_sexpr_with_options(tree, diags, ParseOptions::default())
-}
-
-/// Project the encoding of a tree parsed with `options`, including module and
-/// `@VERSION` edition metadata. This never changes the tree's grammar.
-pub fn to_juliasyntax_sexpr_with_options(
-    tree: &SyntaxNode,
-    diags: &[ParseDiagnostic],
-    options: ParseOptions,
-) -> String {
-    PROJ_OPTIONS.with(|o| o.set(options));
     PROJ_DIAGS.with(|d| {
         *d.borrow_mut() = diags.iter().map(|x| (x.kind, x.start, x.end)).collect();
     });
     project(tree)
+}
+
+/// Render the tree using the current JuliaSyntax encoding.
+/// Grammar options apply when parsing. The projection reads the resulting tree
+/// and diagnostics.
+pub fn to_juliasyntax_sexpr_with_options(
+    tree: &SyntaxNode,
+    diags: &[ParseDiagnostic],
+    _options: ParseOptions,
+) -> String {
+    to_juliasyntax_sexpr(tree, diags)
 }
 
 /// Count diagnostics of `kind` recorded as a zero-width point at byte `pos`.
@@ -1950,21 +1948,7 @@ fn project_module(node: &SyntaxNode) -> String {
         .children_with_tokens()
         .any(|el| el.kind() == BAREMODULE_KW);
     let head = if bare { "module-bare" } else { "module" };
-    let invalid_name = node
-        .children()
-        .find(|child| child.kind() == SIGNATURE)
-        .is_some_and(|signature| {
-            diag_count_from(
-                keyword_start(&signature),
-                DiagnosticKind::InvalidNameKeyword,
-            ) > 0
-        });
-    let mut parts = Vec::new();
-    // JuliaSyntax emits edition metadata only after accepting the name's start.
-    if !invalid_name && projection_edition() >= SyntaxEdition::Julia114 {
-        parts.push(format!("v\"{}.0\"", projection_edition()));
-    }
-    parts.extend([project_signature(node), project_block_child(node)]);
+    let mut parts = vec![project_signature(node), project_block_child(node)];
     push_trailing_errors(node, &mut parts);
     sexp(head, parts)
 }
@@ -2332,20 +2316,6 @@ fn project_macrocall(node: &SyntaxNode) -> String {
         .map(project_macro_name)
         .unwrap_or_else(|| "@?".to_string());
     let mut parts = vec![name];
-    // Like module metadata, @VERSION's invisible argument encodes the oracle
-    // edition rather than any additional source syntax.
-    if projection_edition() >= SyntaxEdition::Julia114
-        && macro_name.is_some_and(|name| {
-            name.children_with_tokens()
-                .filter_map(|el| el.into_token())
-                .filter(|token| !is_trivia(token.kind()))
-                .last()
-                .is_some_and(|token| token.kind() == IDENT && token.text() == "VERSION")
-        })
-    {
-        parts.push(format!("v\"{}.0\"", projection_edition()));
-    }
-
     // Paren form `@m(…)` carries a direct `ARG_LIST` child → `macrocall-p`;
     // the space form `@m a b` carries bare argument nodes → `macrocall`.
     if let Some(arg_list) = node.children().find(|c| c.kind() == ARG_LIST) {
@@ -3708,10 +3678,6 @@ fn is_keyword(kind: SyntaxKind) -> bool {
     kind.is_keyword() && !matches!(kind, TRUE_KW | FALSE_KW)
 }
 
-fn projection_edition() -> SyntaxEdition {
-    PROJ_OPTIONS.with(|o| o.get().syntax_edition)
-}
-
 #[cfg(test)]
 mod tests {
     use crate::parser::{normalize_sexpr, parse, sexpr_tokens, to_juliasyntax_sexpr};
@@ -3747,11 +3713,11 @@ mod tests {
     }
 
     #[test]
-    fn juliasyntax_two_modules_record_the_oracle_edition() {
+    fn juliasyntax_two_modules_project_the_name_and_body() {
         assert_eq!(
             sexpr("module A\nend\nbaremodule B\nend\n"),
-            "(toplevel (module v\"1.15.0\" A (block)) \
-             (module-bare v\"1.15.0\" B (block)))"
+            "(toplevel (module A (block)) \
+             (module-bare B (block)))"
         );
         assert_eq!(
             sexpr("module do\nend\n"),
@@ -3760,12 +3726,12 @@ mod tests {
     }
 
     #[test]
-    fn juliasyntax_two_version_macros_record_the_oracle_edition() {
+    fn juliasyntax_two_version_macros_project_as_ordinary_macros() {
         assert_eq!(
             sexpr("@VERSION\n@A.B.VERSION\nA.B.@VERSION\n@var\"VERSION\"\n"),
-            "(toplevel (macrocall (macro_name VERSION) v\"1.15.0\") \
-             (macrocall (macro_name (. (. A B) VERSION)) v\"1.15.0\") \
-             (macrocall (. (. A B) (macro_name VERSION)) v\"1.15.0\") \
+            "(toplevel (macrocall (macro_name VERSION)) \
+             (macrocall (macro_name (. (. A B) VERSION))) \
+             (macrocall (. (. A B) (macro_name VERSION))) \
              (macrocall (macro_name (var VERSION))))"
         );
     }

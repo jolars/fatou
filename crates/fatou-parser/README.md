@@ -105,5 +105,5 @@ package's supported Julia runtime range. The engine never reads project files.
 For incremental parsing, pass a `ReparseBase` carrying the previous options to
 `reparse_with_options` or `reparse_edits_with_options`. A change of edition
 returns `None` and requires a full parse. All fragment parses use the same
-options. Project CSTs with `to_juliasyntax_sexpr_with_options` to retain the
-selected edition in JuliaSyntax's module and `@VERSION` encodings.
+options. Use `to_juliasyntax_sexpr` to project the resulting CST and
+diagnostics.
