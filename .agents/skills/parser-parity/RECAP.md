@@ -71,10 +71,8 @@ Start with adjacent assignment/comparison token boundaries.
 
 ## Progress
 
-JS corpus (**907 cases**, error shapes included): **885 allowlisted**, 22
-classified divergences, 0 unsupported. All 756 original inputs remain, including
-six removed from upstream's harvested binding, and all 749 original passing
-cases remain allowlisted. Dir corpus (**300 cases**): **292 allowlisted**, 8
+JS corpus (**904 cases**, error shapes included): **882 allowlisted**, 22
+classified divergences, 0 unsupported. Dir corpus (**300 cases**): **292 allowlisted**, 8
 blocked. Seven curated grammar changes moved to blocked with identical parser
 fixtures and reviewed CST snapshots; numeric display remains blocked. Both
 corpora enforce complete triage and reject stale blocked entries.
@@ -119,17 +117,17 @@ prefix `**a`/`--a` (`call-pre`, in neither corpus); trailing block-body junk
 keyword in `(@m x\n end)`. The last two remain pre-existing divergences in the
 multiline-macro probe set.
 
-## Latest session (2026-11-23, broadcast call juxtaposition)
+## Latest session (2026-11-30, oracle edition metadata)
 
-- Recognize broadcast calls as left operands of implicit multiplication.
-  The Makie regression in #152 used a qualified string macro as the right
-  operand. The CST fixture covers that shape, and the edition 1.13 oracle
-  checks precedence with plain identifiers.
-- The curated corpus gained one passing fixture. The harvested corpus stays at
-  885 of 907.
+- JuliaLang/julia#65070 removed edition arguments from module projections and
+  retired the parser special case for `@VERSION`. Updated the projection, kept
+  the public entry points, and removed the three retired upstream fixture IDs.
+- The refreshed pin passes all surviving allowlisted cases in both corpora.
 
 ## Earlier sessions
 
+- **Broadcast call juxtaposition** (2026-11-23): fixed implicit multiplication
+  after a broadcast call (Fatou #152). 885 / 292.
 - **Import commas after block comments** (2026-11-20): preserved comments and
   parsed the following import selectors. 885 / 291.
 
