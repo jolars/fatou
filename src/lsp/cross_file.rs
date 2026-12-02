@@ -1,17 +1,15 @@
-//! Shared plumbing for cross-file references and rename over the package under
-//! development.
+//! Shared plumbing for cross-file definitions, references, and rename over the
+//! package under development.
 //!
-//! Both features classify the workspace top-level symbol at the cursor the same
+//! These features classify the workspace top-level symbol at the cursor the same
 //! way (via [`Resolver::workspace_symbol_at`](crate::resolve::Resolver::workspace_symbol_at))
-//! and then gather every occurrence of it across the package's member files from
+//! and then gather the relevant occurrences across the package's member files from
 //! the reverse-occurrence index
 //! ([`workspace_reference_index`](crate::incremental::Analysis::workspace_reference_index)).
-//! References turn the gathered sites into [`Location`]s; rename turns them into
-//! a multi-file [`WorkspaceEdit`](lsp_types::WorkspaceEdit). The one shared step
-//! — grouping the index's `(SourceFile, occurrence)` pairs into per-file ranges
-//! — lives here so the two features cannot drift.
+//! Definitions and references return the gathered [`Location`]s directly.
+//! Rename turns them into a multi-file [`WorkspaceEdit`](lsp_types::WorkspaceEdit).
 
-use lsp_types::{Range, Uri};
+use lsp_types::{Location, Range};
 use rowan::TextSize;
 
 use crate::incremental::{Analysis, SourceFile};
@@ -19,18 +17,6 @@ use crate::resolve::{OccurrenceKey, OccurrenceRec, Resolver};
 use crate::text::{LineIndex, PositionEncoding};
 
 use super::uri::from_path;
-
-/// One gathered occurrence of a workspace symbol: the file it lives in (as an
-/// LSP [`Uri`]), its range in the negotiated encoding, whether it is the
-/// definition site (so references can honor `includeDeclaration`), and its
-/// access (so go-to-definition can pick out later method definitions, which
-/// are `Write` occurrences on the shared binding).
-pub(crate) struct CrossFileSite {
-    pub uri: Uri,
-    pub range: Range,
-    pub is_def: bool,
-    pub access: crate::semantic::Access,
-}
 
 /// The workspace top-level symbol at `offset` in the file at `path`, if the
 /// cursor is on one — the `(module path, namespace, name)` key that identifies
@@ -48,18 +34,16 @@ pub(crate) fn workspace_symbol_at(
         .workspace_symbol_at(offset)
 }
 
-/// Every occurrence of the workspace symbol `(namespace, name)` across the
-/// package's member files, materialized into per-file ranges. Reads the
-/// reverse-occurrence index and converts each byte span through the owning
-/// file's tracked text (the buffer if open, else the seeded disk text — kept
-/// consistent with the index within one snapshot). Empty when the symbol has no
-/// recorded occurrences (e.g. the member set has not been seeded yet), letting
-/// the caller fall back to its intra-file path.
-pub(crate) fn gather_sites(
+/// Convert matching occurrences from the reverse index into LSP locations.
+/// Filter before grouping by file so requests for a subset of the occurrences
+/// only index source text and build locations for the sites they return.
+/// The tracked text and occurrence ranges come from the same snapshot.
+pub(crate) fn gather_locations(
     snapshot: &Analysis,
     symbol: &OccurrenceKey,
     encoding: PositionEncoding,
-) -> Vec<CrossFileSite> {
+    keep: impl Fn(&OccurrenceRec) -> bool,
+) -> Vec<Location> {
     let index = snapshot.workspace_reference_index();
     let Some(bucket) = index.0.get(symbol) else {
         return Vec::new();
@@ -70,7 +54,9 @@ pub(crate) fn gather_sites(
     let mut by_file: std::collections::HashMap<SourceFile, Vec<OccurrenceRec>> =
         std::collections::HashMap::new();
     for &(file, rec) in bucket {
-        by_file.entry(file).or_default().push(rec);
+        if keep(&rec) {
+            by_file.entry(file).or_default().push(rec);
+        }
     }
 
     let mut out = Vec::new();
@@ -83,14 +69,12 @@ pub(crate) fn gather_sites(
         };
         let line_index = LineIndex::new(snapshot.file_text_of(file));
         for rec in recs {
-            out.push(CrossFileSite {
+            out.push(Location {
                 uri: uri.clone(),
                 range: Range {
                     start: line_index.byte_to_position(rec.range.start().into(), encoding),
                     end: line_index.byte_to_position(rec.range.end().into(), encoding),
                 },
-                is_def: rec.is_def,
-                access: rec.access,
             });
         }
     }

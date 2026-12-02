@@ -303,7 +303,7 @@ fn cross_file_rename(
     encoding: PositionEncoding,
 ) -> WorkspaceEdit {
     let mut changes: HashMap<Uri, Vec<TextEdit>> = HashMap::new();
-    for site in cross_file::gather_sites(snapshot, symbol, encoding) {
+    for site in cross_file::gather_locations(snapshot, symbol, encoding, |_| true) {
         changes.entry(site.uri).or_default().push(TextEdit {
             range: site.range,
             new_text: new_name.to_string(),

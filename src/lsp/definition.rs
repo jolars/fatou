@@ -166,14 +166,9 @@ fn cross_file_definitions(
     symbol: &OccurrenceKey,
     encoding: PositionEncoding,
 ) -> Vec<Location> {
-    cross_file::gather_sites(snapshot, symbol, encoding)
-        .into_iter()
-        .filter(|site| site.is_def || site.access == Access::Write)
-        .map(|site| Location {
-            uri: site.uri,
-            range: site.range,
-        })
-        .collect()
+    cross_file::gather_locations(snapshot, symbol, encoding, |rec| {
+        rec.is_def || rec.access == Access::Write
+    })
 }
 
 /// Shared entry point for the fresh-parse and cached-model paths. Mirrors the
@@ -1518,40 +1513,44 @@ mod tests {
         use crate::lsp::cross_file::test_support::{member_path, workspace_db};
         use crate::text::PositionEncoding::Utf16;
 
-        let a_text = "greet(a) = a\ngreet(a, b) = a\n";
+        let a_text = "greet(a) = a\ngreet(a, b) = a\ngreet(1)\n";
         let b_text = "callit() = greet(2)\n";
-        let (db, _) = workspace_db(&["greet"], &[("a.jl", a_text), ("b.jl", b_text)]);
+        let c_text = "α = 1; greet(a, b, c) = a\n";
+        let (db, _) = workspace_db(
+            &["greet"],
+            &[("a.jl", a_text), ("b.jl", b_text), ("c.jl", c_text)],
+        );
         let snapshot = db.snapshot();
 
-        let a_uri = crate::lsp::uri::from_path(&member_path("a.jl")).unwrap();
-        let b_path = member_path("b.jl");
-        let b_uri = crate::lsp::uri::from_path(&b_path).unwrap();
-
-        // Cursor on the `greet` call in b.jl: both methods in a.jl come back.
-        let locs = definition_via_db(
-            &snapshot,
-            &b_uri,
-            &b_path,
-            &TextBuffer::new(b_text.to_string()),
-            Position::new(0, 11),
-            Utf16,
-        );
-        assert_eq!(locs.len(), 2, "{locs:?}");
-        assert!(locs.iter().all(|l| l.uri == a_uri));
-        assert!(locs.iter().any(|l| l.range.start == Position::new(0, 0)));
-        assert!(locs.iter().any(|l| l.range.start == Position::new(1, 0)));
-
-        // Cursor on the first method's own definition: same answer.
         let a_path = member_path("a.jl");
-        let locs = definition_via_db(
-            &snapshot,
-            &a_uri,
-            &a_path,
-            &TextBuffer::new(a_text.to_string()),
-            Position::new(0, 0),
-            Utf16,
-        );
-        assert_eq!(locs.len(), 2, "{locs:?}");
+        let a_uri = from_path(&a_path).unwrap();
+        let b_path = member_path("b.jl");
+        let b_uri = from_path(&b_path).unwrap();
+        let c_uri = from_path(&member_path("c.jl")).unwrap();
+        let expected = [
+            Location::new(
+                a_uri.clone(),
+                Range::new(Position::new(0, 0), Position::new(0, 5)),
+            ),
+            Location::new(
+                a_uri.clone(),
+                Range::new(Position::new(1, 0), Position::new(1, 5)),
+            ),
+            Location::new(c_uri, Range::new(Position::new(0, 7), Position::new(0, 12))),
+        ];
+
+        for (uri, path, text, col) in [(&b_uri, &b_path, b_text, 11), (&a_uri, &a_path, a_text, 0)]
+        {
+            let locations = definition_via_db(
+                &snapshot,
+                uri,
+                path,
+                &TextBuffer::new(text),
+                Position::new(0, col),
+                Utf16,
+            );
+            assert_eq!(locations, expected);
+        }
     }
 
     /// The cross-file path is gated to functions: a rebound top-level variable

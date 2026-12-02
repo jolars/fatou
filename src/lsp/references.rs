@@ -156,14 +156,9 @@ fn cross_file_references(
     encoding: PositionEncoding,
     include_declaration: bool,
 ) -> Vec<Location> {
-    cross_file::gather_sites(snapshot, symbol, encoding)
-        .into_iter()
-        .filter(|site| include_declaration || !site.is_def)
-        .map(|site| Location {
-            uri: site.uri,
-            range: site.range,
-        })
-        .collect()
+    cross_file::gather_locations(snapshot, symbol, encoding, |rec| {
+        include_declaration || !rec.is_def
+    })
 }
 
 /// Compute document highlights off the snapshot's cached parse when the tracked

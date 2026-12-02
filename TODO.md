@@ -70,10 +70,11 @@ during harness cleanup prevented the aggregate JSON from being written. The
 table uses the five completed rounds from the log. A separate recovery round
 completed all timed requests for all three servers.
 
-- [ ] Reduce go-to-definition latency. In the recovery round, Fatou and
-  LanguageServer.jl returned five locations each, while JETLS returned two.
-  Compare the location sets and profile cross-file resolution on requests
-  with equivalent results.
+- [x] Reduce go-to-definition latency to 0.3 ms or less. In six paired
+  DataFrames.jl sessions, the median fell from 0.321 ms to 0.173 ms after
+  filtering occurrences before building locations. Both Fatou builds returned
+  identical ranges. LanguageServer.jl reached the same five methods, and JETLS
+  reached the two methods for `Index` and `SubIndex`.
 - [ ] Reduce find-references latency. Fatou and JETLS each returned 135
   locations across 17 files in the recovery round. Verify that the locations
   match and measure time spent looking up occurrences and building the reply.
