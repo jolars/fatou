@@ -22,7 +22,7 @@ use salsa::{Durability, Setter};
 
 use crate::environment::PackageMeta;
 use crate::index::{DeclaredDeps, PackageIndex};
-use crate::parse_context::{EditionSelection, SourceContext};
+use crate::parse_context::{EditionSelection, EditionSource, SourceContext, SourceRole};
 use crate::parser::{Edit, ParseDiagnostic, ReparseTier, diff_edit};
 use crate::parser::{
     ParseOptions, ReparseBase, parse_with_options, reparse_edits_with_options, reparse_with_options,
@@ -286,10 +286,19 @@ fn manifest_editions(
     ))
 }
 
-fn select_edition_source(
+/// Name resolution may look up the same package for many references in one
+/// file. Share its project edition selection across lookups and source edits.
+#[salsa::tracked(returns(ref))]
+fn project_edition_selection(
     db: &dyn IncrementalDb,
-    source: &crate::parse_context::EditionSource,
+    file: SourceFile,
+    role: SourceRole,
 ) -> EditionSelection {
+    let path = file.path(db).as_deref().expect("a project has a path");
+    crate::parse_context::project_edition(path, file.text(db), role)
+}
+
+fn select_edition_source(db: &dyn IncrementalDb, source: &EditionSource) -> EditionSelection {
     let file = source.path().and_then(|path| {
         let input = SyntaxContexts::try_get(db)?;
         if input.unavailable(db).contains(path) {
@@ -297,12 +306,15 @@ fn select_edition_source(
         }
         input.metadata(db).get(path).copied()
     });
-    if let Some(file) = file
-        && let crate::parse_context::EditionSource::Manifest { path, name, uuid } = source
-    {
-        return manifest_editions(db, file).select(path, name, *uuid);
+    match (source, file) {
+        (EditionSource::Project { role, .. }, Some(file)) => {
+            project_edition_selection(db, file, *role).clone()
+        }
+        (EditionSource::Manifest { path, name, uuid }, Some(file)) => {
+            manifest_editions(db, file).select(path, name, *uuid)
+        }
+        _ => source.select(None),
     }
-    source.select(file.map(|file| file.text(db).as_ref()))
 }
 
 fn library_package_for_context(
@@ -2986,6 +2998,62 @@ impl PackageSource for Analysis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_edition_selection_reuses_unchanged_metadata() {
+        use crate::parser::SyntaxEdition;
+        use salsa::Database as _;
+
+        let executions = Arc::new(Mutex::new(Vec::new()));
+        let recorded = Arc::clone(&executions);
+        let mut db = IncrementalDatabase {
+            storage: salsa::Storage::new(Some(Box::new(move |event| {
+                if let salsa::EventKind::WillExecute { database_key } = event.kind {
+                    recorded.lock().unwrap().push(database_key);
+                }
+            }))),
+            ..Default::default()
+        };
+        SyntaxContexts::new(
+            &db,
+            BTreeSet::new(),
+            BTreeSet::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Project.toml");
+        let project = db.upsert_file(&path, "[compat]\njulia = \"1.13\"\n");
+        let source = EditionSource::Project {
+            path,
+            role: SourceRole::Package,
+        };
+        let julia = db.add_file("x = 1\n");
+        let runs = |db: &IncrementalDatabase| {
+            executions
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|key| {
+                    db.ingredient_debug_name(key.ingredient_index()) == "project_edition_selection"
+                })
+                .count()
+        };
+
+        let original = EditionSelection::known(SyntaxEdition::Julia113);
+        assert_eq!(select_edition_source(&db, &source), original);
+        assert_eq!(select_edition_source(&db, &source), original);
+        db.set_file_text(julia, "x = 2\n");
+        assert_eq!(select_edition_source(&db, &source), original);
+        assert_eq!(runs(&db), 1);
+
+        db.set_file_text(project, "[compat]\njulia = \"1.14\"\n");
+        assert_eq!(
+            select_edition_source(&db, &source),
+            EditionSelection::known(SyntaxEdition::Julia114)
+        );
+        assert_eq!(runs(&db), 2);
+    }
 
     #[test]
     fn equivalent_metadata_keeps_parses_and_switching_editions_reuses_each_view() {
