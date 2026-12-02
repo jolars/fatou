@@ -10,6 +10,8 @@ inputs:
   nixpkgs-julia:
     url: github:NixOS/nixpkgs/759db4b3e05ea6290cb614f1766d119183d68134
     flake: false
+  panache:
+    url: github:jolars/panache
   rust-overlay:
     url: github:oxalica/rust-overlay
     inputs:

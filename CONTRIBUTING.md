@@ -29,6 +29,11 @@ cargo build --workspace
 cargo test --workspace
 ```
 
+The devenv shell installs a pre-commit hook that formats staged Markdown with
+Panache. CI checks the whole repository with the latest release. Without Nix,
+install [Panache](https://github.com/jolars/panache/releases/latest) and run
+`panache format --check .` from the repository root.
+
 ## Quality gates
 
 CI is the source of truth for quality gates. Before opening a pull request, make

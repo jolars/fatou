@@ -31,3 +31,10 @@ jobs:
           rustup toolchain install
           rustup component add rustfmt
       - run: cargo fmt --all -- --check
+
+  panache:
+    name: Panache
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jolars/panache-action@v1
