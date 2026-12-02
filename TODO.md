@@ -42,6 +42,46 @@
   is what the include-graph diagnostics already report. Create is close to a
   no-op. Design first.
 
+### Performance
+
+The 2026-12-02 `task bench-lsp` run opened five files from DataFrames.jl 1.8.2
+on a Ryzen 9 7900. It compared Fatou 0.28.0 (`8d0ea7b`), LanguageServer.jl
+6.0.1, and JETLS `40a5e9cb8` with Julia 1.13.0 for the two Julia servers.
+These are medians across five completed sessions per server. For requests,
+each session contributes its median latency.
+
+  | Metric                                            | Fatou  | LanguageServer.jl | JETLS     |
+  | ------------------------------------------------- | -----: | ----------------: | --------: |
+  | Baseline RSS (MiB)                                |   54.9 |           1,290.6 |     777.8 |
+  | Settled RSS (MiB)                                 |   62.2 |       Unavailable |   2,015.3 |
+  | Peak RSS (MiB)                                    |  118.5 |           2,408.7 |   2,619.3 |
+  | Document symbols (ms)                             |  0.929 |             6.002 |     1.576 |
+  | Hover (ms)                                        |  0.136 |             0.144 |     0.610 |
+  | Go to definition (ms)                             |  0.398 |             0.356 |     0.315 |
+  | Find references (ms)                              |  0.777 |            72.189 |     0.608 |
+  | Rename (ms)                                       |  5.199 |            72.866 |    20.522 |
+  | Completion after edit (ms)                        |  8.240 |            24.349 |    28.402 |
+  | Diagnostics after introducing a syntax error (ms) |  1.236 |            37.281 | 1,020.504 |
+  | Diagnostics after repairing the error (ms)        | 60.337 |            17.623 | 1,066.542 |
+
+LanguageServer.jl's open-file readiness check expired with a 90-second settle
+timeout. JETLS segfaulted during type inference in round six, and a broken pipe
+during harness cleanup prevented the aggregate JSON from being written. The
+table uses the five completed rounds from the log. A separate recovery round
+completed all timed requests for all three servers.
+
+- [ ] Reduce go-to-definition latency. In the recovery round, Fatou and
+  LanguageServer.jl returned five locations each, while JETLS returned two.
+  Compare the location sets and profile cross-file resolution on requests
+  with equivalent results.
+- [ ] Reduce find-references latency. Fatou and JETLS each returned 135
+  locations across 17 files in the recovery round. Verify that the locations
+  match and measure time spent looking up occurrences and building the reply.
+- [ ] Reduce the time to clear a repaired syntax error. Measure from
+  `didChange` to the first diagnostic update for the repaired version that
+  drops the syntax error. Check how much time elapses before parsing,
+  linting, and publication.
+
 ## Project files (`Project.toml`/`Manifest.toml`)
 
 - [ ] Completion of dependency names, the expensive one. On a default depot the
