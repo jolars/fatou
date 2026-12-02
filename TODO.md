@@ -77,7 +77,7 @@ completed all timed requests for all three servers.
 - [ ] Reduce find-references latency. Fatou and JETLS each returned 135
   locations across 17 files in the recovery round. Verify that the locations
   match and measure time spent looking up occurrences and building the reply.
-- [ ] Reduce the time to clear a repaired syntax error. Measure from
+- [x] Reduce the time to clear a repaired syntax error. Measure from
   `didChange` to the first diagnostic update for the repaired version that
   drops the syntax error. Check how much time elapses before parsing,
   linting, and publication.

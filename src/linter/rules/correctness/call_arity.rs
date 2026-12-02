@@ -33,8 +33,7 @@
 //! `[lint] extend-select = ["call-arity"]`.
 
 use crate::ast::AstToken;
-use crate::index::harvest_tree;
-use crate::index::model::{FunctionGroup, Method, ModuleIndex, PackageIndex};
+use crate::index::model::{ExtensionIndex, FunctionGroup, Method, ModuleIndex, PackageIndex};
 use crate::linter::diagnostic::Diagnostic;
 use crate::linter::rules::matchers::{self, CallShape};
 use crate::linter::rules::{Example, Rule, RuleContext};
@@ -42,6 +41,7 @@ use crate::resolve::{Namespace, Resolution, library_function_owner};
 use crate::semantic::BindingKind;
 use crate::syntax::SyntaxKind;
 use smol_str::SmolStr;
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -95,9 +95,10 @@ impl Rule for CallArity {
         };
 
         let scan = ctx.file_scan();
-        let file_index = harvest_tree(ctx.root);
+        let file_index = ctx.file_index();
         let workspace_root = resolution.workspace.as_ref().map(|(pkg, _)| &pkg.root);
         let library = library_packages(ctx, workspace_root, resolution.packages);
+        let extension_indexes = OnceCell::new();
 
         for node in ctx.root.descendants() {
             if node.kind() != SyntaxKind::CALL_EXPR {
@@ -158,27 +159,41 @@ impl Rule for CallArity {
                     // The declaration anchors the table. Extension methods
                     // can then contribute through any known re-export.
                     table.collect_module(&function.declaration, &function.targets[0].1);
-                    if table.methods.is_empty() {
+                    if table.incomplete || table.arities.is_empty() {
                         continue;
                     }
                     let provider = &function.declaration.pkg;
+                    let (library_indexes, project_index) = extension_indexes.get_or_init(|| {
+                        let libraries: Vec<_> = library
+                            .iter()
+                            .map(|pkg| (pkg, ExtensionIndex::new([&pkg.root])))
+                            .collect();
+                        let project =
+                            ExtensionIndex::new(workspace_root.into_iter().chain([file_index]));
+                        (libraries, project)
+                    });
+                    let provider_index = library_indexes
+                        .iter()
+                        .find(|(pkg, _)| Arc::ptr_eq(pkg, provider));
                     for (path, member) in &function.targets {
                         let owner: Vec<_> = path.iter().map(SmolStr::as_str).collect();
-                        for pkg in library
+                        for (_, index) in library_indexes
                             .iter()
-                            .filter(|pkg| pkg.name != provider.name)
-                            .chain(std::iter::once(provider))
+                            .filter(|(pkg, _)| pkg.name != provider.name)
+                            .chain(provider_index)
                         {
-                            for group in pkg.root.extension_groups(&owner, member) {
+                            for group in index.groups(&owner, member) {
                                 table.collect_group(group);
                             }
                         }
-                        if let Some(root) = workspace_root {
-                            for group in root.extension_groups(&owner, member) {
+                        // A re-export can lead to a provider the file and its
+                        // workspace did not load directly.
+                        if provider_index.is_none() {
+                            for group in provider.root.extension_groups(&owner, member) {
                                 table.collect_group(group);
                             }
                         }
-                        for group in file_index.extension_groups(&owner, member) {
+                        for group in project_index.groups(&owner, member) {
                             table.collect_group(group);
                         }
                     }
@@ -190,37 +205,17 @@ impl Rule for CallArity {
                 | Resolution::Ambiguous => continue,
                 Resolution::Unresolved => continue, // `undefined-name`'s business
             }
-            table.collect(&file_index, name);
+            table.collect(file_index, name);
             if let Some(root) = workspace_root {
                 table.collect(root, name);
             }
-            // A same-named type means constructors (implicit ones invisible
-            // here); a bodyless `function f end` announces methods defined
-            // elsewhere. Unknown parameter macros may change the accepted
-            // argument count, and generated methods may have unharvested
-            // overloads. In each case the table is not the whole story.
-            if table.methods.is_empty()
-                || table.saw_type
-                || table.saw_placeholder
-                || table.methods.iter().any(|method| {
-                    method.is_generated
-                        || method
-                            .params
-                            .iter()
-                            .chain(&method.keyword_params)
-                            .any(|param| param.is_opaque)
-                })
-            {
+            if table.incomplete || table.arities.is_empty() {
                 continue;
             }
 
-            let arities: Vec<Arity> = table.methods.iter().map(Arity::of).collect();
-            let matching: Vec<&Arity> = arities
-                .iter()
-                .filter(|a| a.admits(site.positional.len()))
-                .collect();
-            if matching.is_empty() {
-                let count = site.positional.len();
+            let arities = table.arities;
+            let count = site.positional.len();
+            if !arities.iter().any(|arity| arity.admits(count)) {
                 let plural = if count == 1 { "" } else { "s" };
                 let accepted = render_accepted(&arities);
                 sink.push(Diagnostic::new(
@@ -238,8 +233,9 @@ impl Rule for CallArity {
             }
             for keyword in &site.keywords {
                 let kw = keyword.name.text();
-                let unknown = matching
+                let unknown = arities
                     .iter()
+                    .filter(|arity| arity.admits(count))
                     .all(|a| !a.kw_open && !a.kws.iter().any(|k| k == kw));
                 if unknown {
                     sink.push(Diagnostic::new(
@@ -303,12 +299,10 @@ fn library_packages(
 /// The unioned method set for one name, with the guards that void it.
 #[derive(Default)]
 struct MethodTable {
-    methods: Vec<Method>,
-    /// A same-named type exists: the call may be a constructor, whose
-    /// implicit and inner methods the harvest does not record.
-    saw_type: bool,
-    /// A bodyless `function f end` exists: methods live elsewhere by design.
-    saw_placeholder: bool,
+    arities: Vec<Arity>,
+    /// Constructors, placeholders, generated methods, and opaque parameter
+    /// macros can all admit calls beyond the harvested arities.
+    incomplete: bool,
 }
 
 impl MethodTable {
@@ -319,7 +313,7 @@ impl MethodTable {
             self.collect_group(group);
         }
         if module.types.iter().any(|t| t.name == name) {
-            self.saw_type = true;
+            self.incomplete = true;
         }
         for sub in &module.submodules {
             self.collect(sub, name);
@@ -337,11 +331,18 @@ impl MethodTable {
 
     fn collect_group(&mut self, group: &FunctionGroup) {
         for method in &group.methods {
-            if method.has_body {
-                self.methods.push(method.clone());
-            } else {
-                self.saw_placeholder = true;
+            if !method.has_body
+                || method.is_generated
+                || method
+                    .params
+                    .iter()
+                    .chain(&method.keyword_params)
+                    .any(|param| param.is_opaque)
+            {
+                self.incomplete = true;
+                return;
             }
+            self.arities.push(Arity::of(method));
         }
     }
 }
@@ -423,6 +424,7 @@ fn render_accepted(arities: &[Arity]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::index::harvest_tree;
     use crate::index::model::{
         DefLocation, ExportedName, ModuleIndex, PackageIndex, Param, Span, Visibility,
     };

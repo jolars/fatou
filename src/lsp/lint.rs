@@ -8,22 +8,26 @@
 //! Rules only run on a parse-clean tree (the CLI's rule), so the analysis
 //! pipeline gates on empty parse diagnostics before calling in here.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::{Arc, LazyLock};
 
 use lsp_types::{
     CodeDescription, Diagnostic, DiagnosticSeverity, DiagnosticTag, NumberOrString, Range, Uri,
 };
+use smol_str::SmolStr;
 
 use crate::config::LintConfig;
 use crate::incremental::Analysis;
+use crate::index::PackageIndex;
 use crate::linter::docs::rule_doc_url;
 use crate::linter::rules::{ResolutionContext, is_shipped_rule};
 use crate::linter::{self, ResolvedRules, Severity};
 use crate::parser::{ParseOptions, parse_with_options};
-use crate::resolve::PackageSource;
+use crate::resolve::{ModulePath, PackageSource};
 use crate::semantic::SemanticModel;
 use crate::text::{LineIndex, PositionEncoding, TextBuffer};
 
@@ -108,12 +112,13 @@ pub(crate) fn lint_findings_via_db(
         let import_usage = (!in_script && rules.enabled().contains("unused-import"))
             .then(|| snapshot.workspace_import_usage())
             .filter(|usage| workspace.is_some() || usage.applies(path));
+        let packages = LintPackages::new(if scripts.is_some() {
+            &script_packages
+        } else {
+            snapshot
+        });
         let resolution = Some(ResolutionContext {
-            packages: if scripts.is_some() {
-                &script_packages
-            } else {
-                snapshot
-            },
+            packages: &packages,
             workspace,
             declared_deps,
         });
@@ -141,12 +146,57 @@ pub(crate) fn lint_findings_via_db(
     }
 }
 
+/// Resolve each package once for this lint pass's snapshot and loading context.
+/// Rules can consult the same packages for hundreds of names in one file.
+struct LintPackages<'a> {
+    source: &'a dyn PackageSource,
+    lookups: RefCell<HashMap<SmolStr, Option<Arc<PackageIndex>>>>,
+}
+
+impl<'a> LintPackages<'a> {
+    fn new(source: &'a dyn PackageSource) -> Self {
+        Self {
+            source,
+            lookups: RefCell::default(),
+        }
+    }
+}
+
+impl PackageSource for LintPackages<'_> {
+    fn package(&self, name: &str) -> Option<Arc<PackageIndex>> {
+        if let Some(package) = self.lookups.borrow().get(name) {
+            return package.clone();
+        }
+        let package = self.source.package(name);
+        self.lookups
+            .borrow_mut()
+            .insert(name.into(), package.clone());
+        package
+    }
+
+    fn syntax_options(&self) -> ParseOptions {
+        self.source.syntax_options()
+    }
+
+    fn syntax_options_at(&self, path: &Path) -> ParseOptions {
+        self.source.syntax_options_at(path)
+    }
+
+    fn package_root(&self, name: &str) -> Option<PathBuf> {
+        self.source.package_root(name)
+    }
+
+    fn workspace_member(&self, path: &Path) -> Option<(Arc<PackageIndex>, ModulePath)> {
+        self.source.workspace_member(path)
+    }
+}
+
 /// A standalone editor can have no workspace harvest at all. Scripts still
 /// need the same built-in Base/Core floor as the CLI while indexing catches up.
 struct ScriptPackages<'a>(&'a Analysis);
 
 impl PackageSource for ScriptPackages<'_> {
-    fn package(&self, name: &str) -> Option<Arc<crate::index::PackageIndex>> {
+    fn package(&self, name: &str) -> Option<Arc<PackageIndex>> {
         self.0.package(name).or_else(|| {
             self.0
                 .package_root(name)
@@ -296,6 +346,35 @@ fn severity_to_lsp(severity: Severity) -> DiagnosticSeverity {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn caches_found_and_missing_packages_for_one_lint_pass() {
+        use std::cell::Cell;
+        use std::collections::BTreeMap;
+
+        struct CountedPackages {
+            packages: BTreeMap<String, Arc<PackageIndex>>,
+            lookups: Cell<usize>,
+        }
+
+        impl PackageSource for CountedPackages {
+            fn package(&self, name: &str) -> Option<Arc<PackageIndex>> {
+                self.lookups.set(self.lookups.get() + 1);
+                self.packages.package(name)
+            }
+        }
+
+        let source = CountedPackages {
+            packages: crate::index::build_system_index(None),
+            lookups: Cell::new(0),
+        };
+        let cached = LintPackages::new(&source);
+        let base = cached.package("Base").unwrap();
+        assert!(Arc::ptr_eq(&base, &cached.package("Base").unwrap()));
+        assert!(cached.package("MissingPackage").is_none());
+        assert!(cached.package("MissingPackage").is_none());
+        assert_eq!(source.lookups.get(), 2);
+    }
+
     #[test]
     fn script_entry_uses_unsaved_sibling_globals() {
         use crate::incremental::IncrementalDatabase;

@@ -10,7 +10,7 @@
 //! positions (parameter defaults, const right-hand sides) are normalized source
 //! strings, since they are arbitrary expressions rather than types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -135,45 +135,52 @@ impl ModuleIndex {
     /// use the import bindings of the module containing the definition.
     pub fn extension_groups<'m>(&'m self, owner: &[&str], name: &str) -> Vec<&'m FunctionGroup> {
         let mut groups = Vec::new();
-        self.collect_extension_groups(owner, name, &mut groups);
+        self.visit_extensions(&mut |member, extension| {
+            if member == name && extension.matches(owner) {
+                groups.push(extension.group);
+            }
+        });
         groups
     }
 
-    fn collect_extension_groups<'m>(
-        &'m self,
-        owner: &[&str],
-        name: &str,
-        groups: &mut Vec<&'m FunctionGroup>,
-    ) {
-        groups.extend(self.functions.iter().filter(|group| {
-            if let Some(qualifier) = &group.owner {
-                let Some((head, tail)) = qualifier.split_first() else {
-                    return false;
-                };
-                let prefix = self
-                    .import_paths
-                    .get(head)
-                    .map(Vec::as_slice)
-                    .unwrap_or_else(|| std::slice::from_ref(head));
-                group.name == name
-                    && !prefix.is_empty()
-                    && prefix
-                        .iter()
-                        .chain(tail)
-                        .map(String::as_str)
-                        .eq(owner.iter().copied())
-            } else {
-                self.import_paths
-                    .get(&group.name)
-                    .and_then(|target| target.split_last())
-                    .is_some_and(|(member, path)| {
-                        member == name && path.iter().map(String::as_str).eq(owner.iter().copied())
-                    })
+    fn visit_extensions<'m>(&'m self, visit: &mut impl FnMut(&'m str, ExtensionGroup<'m>)) {
+        for group in &self.functions {
+            if let Some((member, extension)) = self.extension_target(group) {
+                visit(member, extension);
             }
-        }));
-        for submodule in &self.submodules {
-            submodule.collect_extension_groups(owner, name, groups);
         }
+        for submodule in &self.submodules {
+            submodule.visit_extensions(visit);
+        }
+    }
+
+    fn extension_target<'m>(
+        &'m self,
+        group: &'m FunctionGroup,
+    ) -> Option<(&'m str, ExtensionGroup<'m>)> {
+        let (member, prefix, suffix) = if let Some(qualifier) = &group.owner {
+            let (head, suffix) = qualifier.split_first()?;
+            let prefix = self
+                .import_paths
+                .get(head)
+                .map(Vec::as_slice)
+                .unwrap_or_else(|| std::slice::from_ref(head));
+            if prefix.is_empty() {
+                return None;
+            }
+            (group.name.as_str(), prefix, suffix)
+        } else {
+            let (member, path) = self.import_paths.get(&group.name)?.split_last()?;
+            (member.as_str(), path, &[][..])
+        };
+        Some((
+            member,
+            ExtensionGroup {
+                group,
+                prefix,
+                suffix,
+            },
+        ))
     }
 
     /// Add each module's own name to its export surface, recursing into
@@ -196,6 +203,54 @@ impl ModuleIndex {
         for sub in &mut self.submodules {
             sub.add_self_name_exports();
         }
+    }
+}
+
+/// Borrowed extension targets for consumers that look up many methods in the
+/// same module trees. Index by the imported member name, including aliases.
+pub(crate) struct ExtensionIndex<'m> {
+    by_member: HashMap<&'m str, Vec<ExtensionGroup<'m>>>,
+}
+
+impl<'m> ExtensionIndex<'m> {
+    pub(crate) fn new(roots: impl IntoIterator<Item = &'m ModuleIndex>) -> Self {
+        let mut by_member = HashMap::<_, Vec<_>>::new();
+        for root in roots {
+            root.visit_extensions(&mut |member, extension| {
+                by_member.entry(member).or_default().push(extension);
+            });
+        }
+        Self { by_member }
+    }
+
+    pub(crate) fn groups(
+        &self,
+        owner: &[&str],
+        member: &str,
+    ) -> impl Iterator<Item = &'m FunctionGroup> {
+        self.by_member
+            .get(member)
+            .into_iter()
+            .flatten()
+            .filter(move |extension| extension.matches(owner))
+            .map(|extension| extension.group)
+    }
+}
+
+struct ExtensionGroup<'m> {
+    group: &'m FunctionGroup,
+    /// An imported qualifier can expand to several module path segments.
+    prefix: &'m [String],
+    suffix: &'m [String],
+}
+
+impl ExtensionGroup<'_> {
+    fn matches(&self, owner: &[&str]) -> bool {
+        self.prefix
+            .iter()
+            .chain(self.suffix)
+            .map(String::as_str)
+            .eq(owner.iter().copied())
     }
 }
 
@@ -346,4 +401,42 @@ pub enum HarvestDiagnostic {
     UnresolvedInclude { raw: String, from: PathBuf },
     /// A file parsed with `count` errors; its recoverable tree was still walked.
     ParseError { path: PathBuf, count: usize },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn indexes_absolute_extensions_through_aliases_and_nested_modules() {
+        let parsed = crate::parser::parse(
+            "import Library as L\n\
+             import Library.Inner: target as aliased\n\
+             import .Local: target as relative\n\
+             target(x) = x\n\
+             L.Inner.target(x, y) = x\n\
+             aliased(x, y, z) = x\n\
+             relative(x, y, z, w) = x\n\
+             module Child\n\
+                 import Library.Inner: target\n\
+                 target(x, y, z, w, v) = x\n\
+             end\n",
+        );
+        assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+        let root = crate::index::harvest_tree(&parsed.cst);
+        let index = ExtensionIndex::new([&root]);
+        let owner = ["Library", "Inner"];
+        let groups: Vec<_> = index.groups(&owner, "target").collect();
+        assert_eq!(groups, root.extension_groups(&owner, "target"));
+
+        let mut arities: Vec<_> = groups
+            .iter()
+            .flat_map(|group| group.methods.iter().map(|method| method.params.len()))
+            .collect();
+        arities.sort_unstable();
+        assert_eq!(arities, [2, 3, 5]);
+        assert!(index.groups(&["L", "Inner"], "target").next().is_none());
+        assert!(index.groups(&["Local"], "target").next().is_none());
+        assert!(index.groups(&owner, "aliased").next().is_none());
+    }
 }

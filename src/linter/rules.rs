@@ -66,7 +66,7 @@ use smol_str::SmolStr;
 
 use crate::ast::{AstToken, CallExpr, Expr};
 use crate::config::{LintConfig, RulesConfig};
-use crate::index::{DeclaredDeps, PackageIndex};
+use crate::index::{DeclaredDeps, ModuleIndex, PackageIndex, harvest_tree};
 use crate::julia_version::VersionRange;
 use crate::linter::diagnostic::{ANALYSIS_INCOMPLETE, Diagnostic, Severity};
 use crate::linter::include_graph::IncludeProblem;
@@ -294,6 +294,7 @@ struct RuleCache<'a> {
     idents_by_range: OnceCell<HashMap<TextRange, usize>>,
     trusts_resolution: OnceCell<bool>,
     documentation: OnceCell<documentation::DocumentationScan>,
+    file_index: OnceCell<ModuleIndex>,
 }
 
 impl<'a> RuleContext<'a> {
@@ -437,6 +438,14 @@ impl<'a> RuleContext<'a> {
         self.cache
             .scan
             .get_or_init(|| FileScan::collect(self.root, self.model))
+    }
+
+    /// Methods and declarations in the current buffer, shared by rules that
+    /// check call sites against the file's own definitions.
+    pub(crate) fn file_index(&self) -> &ModuleIndex {
+        self.cache
+            .file_index
+            .get_or_init(|| harvest_tree(self.root))
     }
 
     /// Whether missing module uses can prove an import unused. A package

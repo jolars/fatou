@@ -36,7 +36,6 @@
 //! Workspace package files enable the rule by default.
 
 use crate::ast::AstToken;
-use crate::index::harvest_tree;
 use crate::index::model::ModuleIndex;
 use crate::linter::diagnostic::Diagnostic;
 use crate::linter::rules::matchers;
@@ -91,7 +90,7 @@ impl Rule for FunctionHasNoMethods {
         };
 
         let scan = ctx.file_scan();
-        let file_index = harvest_tree(ctx.root);
+        let file_index = ctx.file_index();
         let workspace_root = resolution.workspace.as_ref().map(|(pkg, _)| &pkg.root);
 
         for node in ctx.root.descendants() {
@@ -131,7 +130,7 @@ impl Rule for FunctionHasNoMethods {
             }
 
             let mut table = DeclarationScan::default();
-            table.collect(&file_index, name);
+            table.collect(file_index, name);
             if let Some(root) = workspace_root {
                 table.collect(root, name);
             }
