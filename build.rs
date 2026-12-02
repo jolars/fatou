@@ -72,6 +72,7 @@ fn generate_cli_markdown() -> Result<()> {
         &cmd,
         &clapdown::Options::new()
             .title("Command-line help for `fatou`")
+            .flavor(clapdown::Flavor::CommonMark)
             .footer(false)
             .table_of_contents(false),
     );

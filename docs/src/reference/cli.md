@@ -6,25 +6,29 @@ Fatou: a language server, formatter, and linter for Julia
 
 ## Options
 
-`--config <PATH>`
-:   Path to an explicit `fatou.toml` (skips discovery)
+- **`--config <PATH>`**
 
-`--no-config`
-:   Ignore any `fatou.toml` (project, `FATOU_CONFIG`, or global) and use built-in defaults
+  Path to an explicit `fatou.toml` (skips discovery)
 
-`--color <COLOR>`
-:   When to colorize human-readable output
+- **`--no-config`**
 
-    Default value: `auto`
+  Ignore any `fatou.toml` (project, `FATOU_CONFIG`, or global) and use built-in defaults
 
-    Possible values:
+- **`--color <COLOR>`**
 
-    - `auto`: Colorize when writing to a terminal and `NO_COLOR` is unset
-    - `always`: Always colorize
-    - `never`: Never colorize
+  When to colorize human-readable output
 
-`-q`, `--quiet`
-:   Suppress non-essential output (errors are still shown). Under `format --check` this drops the per-file diff, leaving the list of files that would be reformatted and the summary; under `parse` it suppresses the CST
+  Default value: `auto`
+
+  Possible values:
+
+  - `auto`: Colorize when writing to a terminal and `NO_COLOR` is unset
+  - `always`: Always colorize
+  - `never`: Never colorize
+
+- **`-q`, `--quiet`**
+
+  Suppress non-essential output (errors are still shown). Under `format --check` this drops the per-file diff, leaving the list of files that would be reformatted and the summary; under `parse` it suppresses the CST
 
 ## `fatou parse`
 
@@ -34,28 +38,32 @@ Parse and display the CST for debugging
 
 ### Arguments
 
-`<FILE>`
-:   Input file. Pass `-` for stdin, also read when the path is omitted and stdin is not a terminal
+- **`<FILE>`**
+
+  Input file. Pass `-` for stdin, also read when the path is omitted and stdin is not a terminal
 
 ### Options
 
-`--syntax-edition <EDITION>`
-:   Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
+- **`--syntax-edition <EDITION>`**
 
-    Possible values: `1.13`, `1.14`, `1.15`
+  Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
 
-`--verify`
-:   Verify parser losslessness (`reconstruct(text) == text`)
+  Possible values: `1.13`, `1.14`, `1.15`
 
-`--to <TO>`
-:   Output representation: the lossless CST (default) or the JuliaSyntax s-expression projection (the parser oracle)
+- **`--verify`**
 
-    Default value: `cst`
+  Verify parser losslessness (`reconstruct(text) == text`)
 
-    Possible values:
+- **`--to <TO>`**
 
-    - `cst`: The lossless `rowan` concrete syntax tree
-    - `sexpr`: The JuliaSyntax-native s-expression projection
+  Output representation: the lossless CST (default) or the JuliaSyntax s-expression projection (the parser oracle)
+
+  Default value: `cst`
+
+  Possible values:
+
+  - `cst`: The lossless `rowan` concrete syntax tree
+  - `sexpr`: The JuliaSyntax-native s-expression projection
 
 ## `fatou format`
 
@@ -65,33 +73,41 @@ Format `.jl` files
 
 ### Arguments
 
-`<PATH>...`
-:   Input file(s) or director(ies). Pass `-` for stdin, also read when paths are omitted and stdin is not a terminal
+- **`<PATH>...`**
+
+  Input file(s) or director(ies). Pass `-` for stdin, also read when paths are omitted and stdin is not a terminal
 
 ### Options
 
-`--syntax-edition <EDITION>`
-:   Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
+- **`--syntax-edition <EDITION>`**
 
-    Possible values: `1.13`, `1.14`, `1.15`
+  Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
 
-`--check`
-:   Check formatting without writing; prints a diff and exits non-zero if any file would change. Requires path arguments: there is no file on disk to report on when reading stdin
+  Possible values: `1.13`, `1.14`, `1.15`
 
-`--safe`
-:   Verify that formatting preserves the parsed program and comments. Refuses malformed or unverifiable input; path batches are fully checked before any file is written
+- **`--check`**
 
-`--line-width <N>`
-:   Override the target line width
+  Check formatting without writing; prints a diff and exits non-zero if any file would change. Requires path arguments: there is no file on disk to report on when reading stdin
 
-`--indent-width <N>`
-:   Override the indent width
+- **`--safe`**
 
-`--exclude <PATTERN>`
-:   Additional gitignore-style exclude patterns (repeatable or comma-separated); augments the configured `exclude`/`extend-exclude`
+  Verify that formatting preserves the parsed program and comments. Refuses malformed or unverifiable input; path batches are fully checked before any file is written
 
-`--force-exclude`
-:   Apply exclude patterns to files named explicitly on the command line too (they are normally always processed); for runners like pre-commit that pass staged files as arguments
+- **`--line-width <N>`**
+
+  Override the target line width
+
+- **`--indent-width <N>`**
+
+  Override the indent width
+
+- **`--exclude <PATTERN>`**
+
+  Additional gitignore-style exclude patterns (repeatable or comma-separated); augments the configured `exclude`/`extend-exclude`
+
+- **`--force-exclude`**
+
+  Apply exclude patterns to files named explicitly on the command line too (they are normally always processed); for runners like pre-commit that pass staged files as arguments
 
 ## `fatou lint`
 
@@ -101,37 +117,45 @@ Lint `.jl` files
 
 ### Arguments
 
-`<PATH>...`
-:   Input file(s) or path(s)
+- **`<PATH>...`**
+
+  Input file(s) or path(s)
 
 ### Options
 
-`--syntax-edition <EDITION>`
-:   Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
+- **`--syntax-edition <EDITION>`**
 
-    Possible values: `1.13`, `1.14`, `1.15`
+  Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
 
-`--fix`
-:   Apply safe fixes to the source and write the files back
+  Possible values: `1.13`, `1.14`, `1.15`
 
-`--unsafe-fixes`
-:   Also apply fixes marked unsafe (implies `--fix`)
+- **`--fix`**
 
-`--exclude <PATTERN>`
-:   Additional gitignore-style exclude patterns (repeatable or comma-separated); augments the configured `exclude`/`extend-exclude`
+  Apply safe fixes to the source and write the files back
 
-`--force-exclude`
-:   Apply exclude patterns to files named explicitly on the command line too (they are normally always processed); for runners like pre-commit that pass staged files as arguments
+- **`--unsafe-fixes`**
 
-`--julia-version <VERSION>`
-:   Target Julia version or range for version-compat checks (e.g. `1.10` or `1.6 - 1.11`); overrides `[julia] version` and the project's `Project.toml` `[compat]`
+  Also apply fixes marked unsafe (implies `--fix`)
 
-`--output <OUTPUT>`
-:   Output format
+- **`--exclude <PATTERN>`**
 
-    Default value: `pretty`
+  Additional gitignore-style exclude patterns (repeatable or comma-separated); augments the configured `exclude`/`extend-exclude`
 
-    Possible values: `pretty`, `concise`, `json`
+- **`--force-exclude`**
+
+  Apply exclude patterns to files named explicitly on the command line too (they are normally always processed); for runners like pre-commit that pass staged files as arguments
+
+- **`--julia-version <VERSION>`**
+
+  Target Julia version or range for version-compat checks (e.g. `1.10` or `1.6 - 1.11`); overrides `[julia] version` and the project's `Project.toml` `[compat]`
+
+- **`--output <OUTPUT>`**
+
+  Output format
+
+  Default value: `pretty`
+
+  Possible values: `pretty`, `concise`, `json`
 
 ## `fatou lsp`
 
