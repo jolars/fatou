@@ -12,7 +12,7 @@
 //! after the edit site, and every reader shares the result.
 
 use std::ops::{Deref, Range};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use super::line_index::{LineIndex, LineStarts};
 
@@ -27,7 +27,7 @@ use super::line_index::{LineIndex, LineStarts};
 #[derive(Debug, Clone, Default, Eq)]
 pub struct TextBuffer {
     text: Arc<str>,
-    line_starts: LineStarts,
+    line_starts: OnceLock<Arc<LineStarts>>,
 }
 
 /// Two buffers are equal when their text is. Deriving this would also walk the
@@ -47,8 +47,16 @@ impl TextBuffer {
     /// Take ownership of `text`, scanning it once for its line starts.
     pub fn new(text: impl Into<Arc<str>>) -> Self {
         let text = text.into();
-        let line_starts = LineStarts::new(&text);
+        let line_starts = OnceLock::from(Arc::new(LineStarts::new(&text)));
         Self { text, line_starts }
+    }
+
+    /// Track source text that may never need LSP positions.
+    pub(crate) fn with_lazy_line_starts(text: Arc<str>) -> Self {
+        Self {
+            text,
+            line_starts: OnceLock::new(),
+        }
     }
 
     pub fn text(&self) -> &str {
@@ -61,14 +69,29 @@ impl TextBuffer {
         Arc::clone(&self.text)
     }
 
+    pub(crate) fn shared_text(&self) -> &Arc<str> {
+        &self.text
+    }
+
+    /// Reuse an editor's table when it opens text already tracked from disk.
+    pub(crate) fn reuse_line_starts(&self, same_text: &Self) {
+        debug_assert!(self == same_text);
+        if self.line_starts.get().is_none()
+            && let Some(starts) = same_text.line_starts.get()
+        {
+            let _ = self.line_starts.set(Arc::clone(starts));
+        }
+    }
+
     /// The maintained table, for a caller building its own [`LineIndex`].
     pub fn line_starts(&self) -> &LineStarts {
-        &self.line_starts
+        self.line_starts
+            .get_or_init(|| Arc::new(LineStarts::new(&self.text)))
     }
 
     /// An index over this buffer, reusing the maintained line table.
     pub fn line_index(&self) -> LineIndex<'_> {
-        LineIndex::with_starts(&self.text, &self.line_starts)
+        LineIndex::with_starts(&self.text, self.line_starts())
     }
 
     /// Replace the bytes in `range` with `insert`, patching the line table
@@ -90,7 +113,9 @@ impl TextBuffer {
         // the splice would silently duplicate `end..start`, and an
         // out-of-bounds one underflows into a bogus capacity.
         let removed = self.text[range.clone()].len();
-        self.line_starts.patch(range.clone(), insert);
+        self.line_starts();
+        let starts = self.line_starts.get_mut().unwrap();
+        Arc::make_mut(starts).patch(range.clone(), insert);
         let old = &self.text;
         let mut new = String::with_capacity(old.len() - removed + insert.len());
         new.push_str(&old[..range.start]);
@@ -109,7 +134,7 @@ impl TextBuffer {
     /// is on the keystroke path.
     pub fn set_text(&mut self, text: impl Into<Arc<str>>) {
         self.text = text.into();
-        self.line_starts = LineStarts::new(&self.text);
+        self.line_starts = OnceLock::from(Arc::new(LineStarts::new(&self.text)));
     }
 
     pub fn into_string(self) -> String {
@@ -121,7 +146,7 @@ impl TextBuffer {
     /// which is the cost [`replace_range`](Self::replace_range) avoids.
     fn debug_assert_in_step(&self) {
         debug_assert!(
-            self.line_starts == LineStarts::new(&self.text),
+            *self.line_starts() == LineStarts::new(&self.text),
             "line table drifted from the buffer"
         );
     }

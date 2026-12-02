@@ -75,9 +75,12 @@ completed all timed requests for all three servers.
   filtering occurrences before building locations. Both Fatou builds returned
   identical ranges. LanguageServer.jl reached the same five methods, and JETLS
   reached the two methods for `Index` and `SubIndex`.
-- [ ] Reduce find-references latency. Fatou and JETLS each returned 135
-  locations across 17 files in the recovery round. Verify that the locations
-  match and measure time spent looking up occurrences and building the reply.
+- [ ] Bring warm find-references latency below 0.1 ms end to end. Reusing line
+  indexes cut the DataFrames.jl median from 0.593 ms to 0.445 ms across six
+  paired release sessions. Fatou and JETLS returned identical ranges for all
+  135 locations across 17 files. Warm occurrence lookup took 0.001 ms,
+  building locations took 0.063 ms, and converting the reply to a JSON value
+  took 0.073 ms, measured separately from the stdio round trip.
 - [x] Reduce the time to clear a repaired syntax error. Measure from
   `didChange` to the first diagnostic update for the repaired version that
   drops the syntax error. Check how much time elapses before parsing,

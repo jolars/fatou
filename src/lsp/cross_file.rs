@@ -12,9 +12,9 @@
 use lsp_types::{Location, Range};
 use rowan::TextSize;
 
-use crate::incremental::{Analysis, SourceFile};
+use crate::incremental::Analysis;
 use crate::resolve::{OccurrenceKey, OccurrenceRec, Resolver};
-use crate::text::{LineIndex, PositionEncoding};
+use crate::text::PositionEncoding;
 
 use super::uri::from_path;
 
@@ -49,25 +49,25 @@ pub(crate) fn gather_locations(
         return Vec::new();
     };
 
-    // Group by file so each file's text is line-indexed once (a single file
-    // usually holds several occurrences).
-    let mut by_file: std::collections::HashMap<SourceFile, Vec<OccurrenceRec>> =
-        std::collections::HashMap::new();
-    for &(file, rec) in bucket {
-        if keep(&rec) {
-            by_file.entry(file).or_default().push(rec);
-        }
-    }
-
     let mut out = Vec::new();
-    for (file, recs) in by_file {
+    // Both reverse indexes append each file's records as a contiguous batch.
+    for batch in bucket.chunk_by(|a, b| a.0 == b.0) {
+        let file = batch[0].0;
+        let mut recs = batch
+            .iter()
+            .map(|(_, rec)| rec)
+            .filter(|rec| keep(rec))
+            .peekable();
+        if recs.peek().is_none() {
+            continue;
+        }
         let Some(path) = snapshot.file_path_of(file) else {
             continue;
         };
         let Some(uri) = from_path(&path) else {
             continue;
         };
-        let line_index = LineIndex::new(snapshot.file_text_of(file));
+        let line_index = snapshot.file_line_index(file);
         for rec in recs {
             out.push(Location {
                 uri: uri.clone(),

@@ -34,6 +34,7 @@ use crate::resolve::{
 };
 use crate::semantic::{FileControlFlow, SemanticModel};
 use crate::syntax::SyntaxNode;
+use crate::text::{LineIndex, TextBuffer};
 
 use rowan::TextSize;
 use smol_str::SmolStr;
@@ -52,11 +53,17 @@ pub struct SourceFile {
     /// document. Set once at creation and never mutated.
     #[returns(ref)]
     pub path: Option<PathBuf>,
-    /// The document text as a shared immutable handle: setting it moves an
-    /// `Arc` in, and [`PrevParse`] and the live buffer share the same
-    /// allocation, so text changes hands without being copied.
+    /// The immutable text and its line table share one revision. Open files
+    /// use the editor's maintained buffer and disk files index lines on demand.
     #[returns(ref)]
-    pub text: Arc<str>,
+    buffer: Arc<TextBuffer>,
+}
+
+impl SourceFile {
+    /// The shared text allocation used by the parser and the live buffer.
+    pub fn text(self, db: &dyn IncrementalDb) -> &Arc<str> {
+        self.buffer(db).shared_text()
+    }
 }
 
 /// The harvested library index: every resolved package's [`PackageIndex`]
@@ -2026,14 +2033,25 @@ impl IncrementalDatabase {
     /// [`FileId`] and a `None` path, so it never aliases another file.
     pub fn add_file(&self, text: impl Into<Arc<str>>) -> SourceFile {
         let id = self.source_map().alloc_id();
-        SourceFile::new(self, id, None, text.into())
+        SourceFile::new(
+            self,
+            id,
+            None,
+            Arc::new(TextBuffer::with_lazy_line_starts(text.into())),
+        )
     }
 
     /// Track (or reuse) the file at `path`, replacing its text. Equivalent path
     /// spellings map to the same input.
     pub fn upsert_file(&mut self, path: &Path, text: impl Into<Arc<str>>) -> SourceFile {
+        self.upsert_buffer(
+            path,
+            Arc::new(TextBuffer::with_lazy_line_starts(text.into())),
+        )
+    }
+
+    pub(crate) fn upsert_buffer(&mut self, path: &Path, buffer: Arc<TextBuffer>) -> SourceFile {
         let key = normalize_path(path);
-        let text = text.into();
         let existing = self.source_map().by_path.get(&key).copied();
         let file = match existing {
             Some(file) => {
@@ -2045,15 +2063,17 @@ impl IncrementalDatabase {
                 // `Arc`'s own `PartialEq`, whose identical short-circuit is an
                 // unspecified `std` optimization, and this is a path whose cost
                 // the benches pin.
-                let tracked = file.text(self);
-                if !Arc::ptr_eq(tracked, &text) && *tracked != text {
-                    file.set_text(self).to(text);
+                let tracked = file.buffer(self);
+                if **tracked != *buffer {
+                    file.set_buffer(self).to(buffer);
+                } else if !Arc::ptr_eq(tracked, &buffer) {
+                    tracked.reuse_line_starts(&buffer);
                 }
                 file
             }
             None => {
                 let id = self.source_map().alloc_id();
-                let file = SourceFile::new(self, id, Some(key.clone()), text);
+                let file = SourceFile::new(self, id, Some(key.clone()), buffer);
                 self.source_map().by_path.insert(key.clone(), file);
                 file
             }
@@ -2069,7 +2089,8 @@ impl IncrementalDatabase {
     }
 
     pub fn set_file_text(&mut self, file: SourceFile, text: impl Into<Arc<str>>) {
-        file.set_text(self).to(text.into());
+        file.set_buffer(self)
+            .to(Arc::new(TextBuffer::with_lazy_line_starts(text.into())));
     }
 
     /// The text currently tracked for `file`.
@@ -2271,7 +2292,12 @@ impl IncrementalDatabase {
         }
         let text = std::fs::read_to_string(&key).ok()?;
         let id = self.source_map().alloc_id();
-        let file = SourceFile::new(self, id, Some(key.clone()), Arc::from(text));
+        let file = SourceFile::new(
+            self,
+            id,
+            Some(key.clone()),
+            Arc::new(TextBuffer::with_lazy_line_starts(Arc::from(text))),
+        );
         self.source_map().by_path.insert(key.clone(), file);
         self.track_default_context(&key, file);
         Some(file)
@@ -2369,7 +2395,7 @@ impl IncrementalDatabase {
                     input.set_unavailable(self).to(unavailable);
                 }
             } else if !file.text(self).is_empty() {
-                file.set_text(self).to(Arc::from(""));
+                self.set_file_text(file, "");
             }
             return;
         };
@@ -2377,7 +2403,7 @@ impl IncrementalDatabase {
             self.track_default_context(&normalize_path(path), file);
         }
         if **file.text(self) != *text {
-            file.set_text(self).to(Arc::from(text));
+            self.set_file_text(file, text);
         }
     }
 
@@ -2856,6 +2882,10 @@ impl Analysis {
         self.0.file_text(file)
     }
 
+    pub(crate) fn file_line_index(&self, file: SourceFile) -> LineIndex<'_> {
+        file.buffer(&self.0).line_index()
+    }
+
     /// The harvested index for package `name`, if present.
     pub fn library_package(&self, name: &str) -> Option<Arc<PackageIndex>> {
         library_package_for_context(&self.0, name, self.2.as_ref())
@@ -2998,6 +3028,39 @@ impl PackageSource for Analysis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tracked_line_index_reuses_live_buffer_and_follows_edits() {
+        use crate::text::PositionEncoding;
+        use lsp_types::Position;
+
+        let mut db = IncrementalDatabase::new();
+        let path = Path::new("tracked-line-index.jl");
+        let file = db.upsert_file(path, "α\nname\n");
+        let mut live = Arc::new(TextBuffer::new("α\nname\n"));
+        assert!(db.upsert_buffer(path, live.clone()) == file);
+        assert!(std::ptr::eq(
+            file.buffer(&db).line_starts(),
+            live.line_starts(),
+        ));
+
+        Arc::make_mut(&mut live).replace_range(0..0, "\n😀");
+        db.upsert_buffer(path, live.clone());
+        let view = db.snapshot();
+        assert!(std::ptr::eq(
+            file.buffer(&db).line_starts(),
+            live.line_starts(),
+        ));
+        let index = view.file_line_index(file);
+        assert_eq!(
+            index.byte_to_position(5, PositionEncoding::Utf16),
+            Position::new(1, 2),
+        );
+        assert_eq!(
+            index.byte_to_position(8, PositionEncoding::Utf16),
+            Position::new(2, 0),
+        );
+    }
 
     #[test]
     fn project_edition_selection_reuses_unchanged_metadata() {
