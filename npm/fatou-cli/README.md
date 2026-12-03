@@ -44,7 +44,7 @@ Prebuilt binaries are shipped for:
 If your platform isn't covered, install via
 [Cargo](https://crates.io/crates/fatou),
 [PyPI](https://pypi.org/project/fatou/), or one of the other methods listed at
-<[https://github.com/jolars/fatou](https://github.com/jolars/fatou)>.
+<https://github.com/jolars/fatou>.
 
 ## License
 
