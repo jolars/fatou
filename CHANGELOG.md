@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.28.1](https://github.com/jolars/fatou/compare/v0.28.0...v0.28.1) (2026-12-03)
+
+### Performance Improvements
+
+- **lsp:** reuse line indexes for cross-file references ([`15b6cd1`](https://github.com/jolars/fatou/commit/15b6cd15ab1c22b42c85acd4b9e887551c315c7d))
+- **lsp:** filter definition sites before converting ranges ([`add9c39`](https://github.com/jolars/fatou/commit/add9c394950ff44c36e0a6aa5de00a5a32adcbf9))
+- **lint:** reuse method lookups during diagnostics ([`3735ad3`](https://github.com/jolars/fatou/commit/3735ad377edad684345bfbf5ad3abc232e9eab83))
+- **lsp:** cache project syntax edition selection ([`9c20730`](https://github.com/jolars/fatou/commit/9c20730c77b2b1e054951e56cde1a235394feb5e))
+
 ## [0.28.0](https://github.com/jolars/fatou/compare/v0.27.0...v0.28.0) (2026-11-30)
 
 ### Features
