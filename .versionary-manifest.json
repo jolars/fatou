@@ -1,15 +1,11 @@
 {
   "manifest-version": 1,
-  "baseline-sha": "2909872122790637e5a98fa85387808cb1fab3d2",
+  "baseline-sha": "ef64896db751e335610e79327fcaea7ce7605c05",
   "release-targets": [
     {
       "path": ".",
-      "version": "0.28.0",
-      "tag": "v0.28.0",
-      "dependencies": [
-        "crates/fatou-formatter",
-        "crates/fatou-parser"
-      ]
+      "version": "0.28.1",
+      "tag": "v0.28.1"
     },
     {
       "path": "crates/fatou-formatter",
@@ -26,8 +22,8 @@
     },
     {
       "path": "editors/code",
-      "version": "0.28.0",
-      "tag": "fatou-code-v0.28.0",
+      "version": "0.28.1",
+      "tag": "fatou-code-v0.28.1",
       "dependencies": [
         "."
       ]
@@ -41,30 +37,13 @@
   "pending-release-targets": [
     {
       "path": ".",
-      "version": "0.28.0",
-      "tag": "v0.28.0",
-      "dependencies": [
-        "crates/fatou-formatter",
-        "crates/fatou-parser"
-      ]
-    },
-    {
-      "path": "crates/fatou-formatter",
-      "version": "0.10.0",
-      "tag": "fatou-formatter-v0.10.0",
-      "dependencies": [
-        "crates/fatou-parser"
-      ]
-    },
-    {
-      "path": "crates/fatou-parser",
-      "version": "0.10.1",
-      "tag": "fatou-parser-v0.10.1"
+      "version": "0.28.1",
+      "tag": "v0.28.1"
     },
     {
       "path": "editors/code",
-      "version": "0.28.0",
-      "tag": "fatou-code-v0.28.0",
+      "version": "0.28.1",
+      "tag": "fatou-code-v0.28.1",
       "dependencies": [
         "."
       ]
