@@ -240,6 +240,9 @@ This flag accepts only supported editions. It does not change `--julia-version`
 or `[julia].version`, which set the runtime range for compatibility checks.
 Syntax editions have no `fatou.toml` or editor setting.
 
+Use `fatou parse --to sexpr` for parser debugging. Its output can change between
+Fatou releases even when you select an explicit syntax edition.
+
 Includes inherit the loading program's edition, even across project boundaries.
 When several programs include the same file, Fatou analyzes every context and
 combines diagnostics. Formatting and fixes require agreement across those

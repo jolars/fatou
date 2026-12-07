@@ -11,9 +11,9 @@
   Reject stale edits with `None` and guarantee that a successful reparse
   matches a fresh parse under the same options. Treat reparse tiers as
   instrumentation.
-- [ ] Decide whether to expose an extensible parser diagnostic classification
-  or keep the oracle-specific kind private. Document how CST shape can evolve
-  and that raw Rowan kind numbers and oracle S-expressions are version-specific.
+- [x] Keep parser diagnostic kinds private. Document that CST shape can evolve
+  and that raw Rowan kind numbers and oracle S-expressions are
+  version-specific.
 - [ ] Narrow the formatter API to text, verified text, CST, and range
   formatting. Make the layout IR, lowering, and printer private. Provide
   extensible construction for `FormatStyle`, `FormatOptions`, and
