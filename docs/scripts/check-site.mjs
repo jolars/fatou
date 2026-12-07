@@ -92,7 +92,13 @@ assert.doesNotMatch(
 assert.match(performance, /\| Tool \|/);
 assert.match(performance, /LanguageServer\.jl/);
 const home = readFileSync(resolve(outputRoot, "index.md"), "utf8");
-assert.match(home, /Julia tooling, minus the runtime\./);
+const heroText = html.get("/index.html")(".VPHero .text").text().trim();
+assert.ok(heroText, "Missing homepage hero text");
+assert.equal(
+  home.split("\n")[2],
+  heroText,
+  "Homepage Markdown hero text differs",
+);
 assert.match(home, /Find problems early/);
 assert.doesNotMatch(home, /layout: home/);
 const playground = html.get("/playground.html");
