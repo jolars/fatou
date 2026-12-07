@@ -1,5 +1,42 @@
 # TODOs
 
+## 1.0.0 preparation
+
+- [ ] Make the parser API extensible. Mark `SyntaxEdition`, `SyntaxKind`,
+  `Expr`, and the Markdown AST enums that can grow as non-exhaustive. Expose
+  `SyntaxEdition::ALL` as a slice. Document that the default tracks the latest
+  supported edition and that an expression can move from `Expr::Other` to a
+  typed variant.
+- [ ] Give single-edit and batched reparsing the same validation contract.
+  Reject stale edits with `None` and guarantee that a successful reparse
+  matches a fresh parse under the same options. Treat reparse tiers as
+  instrumentation.
+- [ ] Decide whether to expose an extensible parser diagnostic classification
+  or keep the oracle-specific kind private. Document how CST shape can evolve
+  and that raw Rowan kind numbers and oracle S-expressions are version-specific.
+- [ ] Narrow the formatter API to text, verified text, CST, and range
+  formatting. Make the layout IR, lowering, and printer private. Provide
+  extensible construction for `FormatStyle`, `FormatOptions`, and
+  `ParseOptions`. Decide whether to commit to Rowan interoperability across
+  the parser and formatter crates.
+- [ ] Return a typed error for invalid range formatting selections. Reserve
+  `Ok(None)` for valid selections the formatter skips. Document UTF-8 byte
+  offsets and how the replacement span can widen.
+- [ ] Define the root `fatou` package's supported surface around the CLI,
+  configuration, and LSP integration. Narrow its Rust exports or put internal
+  APIs behind an explicitly unstable opt-in.
+- [ ] Define CLI exit statuses for findings, formatting drift, and execution
+  errors. Propagate lint JSON serialization failures, including for non-UTF-8
+  paths, and document the array schema, byte ranges, and stdout/stderr
+  behavior.
+- [ ] Decouple CLI format verification from the latest syntax edition. Keep
+  verification behavior stable for invocations pinned to an explicit edition
+  and account for files shared by multiple project contexts.
+- [ ] Publish the 1.x compatibility policy for the CLI and both Rust crates.
+  Document which interfaces are stable, how formatter output and lint
+  diagnostics and defaults can evolve, and when scripts should pin an exact
+  version.
+
 ## Documentation
 
 - [ ] **Formatting docstrings (opt-in):** only consider docstring reflow after
