@@ -25,9 +25,7 @@ fn parser_fixtures() {
         let input = fs::read_to_string(case.join("input.jl")).expect("read input.jl");
 
         let options = fs::read_to_string(case.join("edition.txt"))
-            .map(|v| ParseOptions {
-                syntax_edition: v.trim().parse().unwrap(),
-            })
+            .map(|v| ParseOptions::new(v.trim().parse().unwrap()))
             .unwrap_or_default();
         let output = parse_with_options(&input, options);
         assert_eq!(
@@ -538,7 +536,7 @@ fn bare_return_leaves_the_array_separator() {
         SyntaxEdition::Julia114,
         SyntaxEdition::Julia115,
     ] {
-        let parsed = parse_with_options(input, ParseOptions { syntax_edition });
+        let parsed = parse_with_options(input, ParseOptions::new(syntax_edition));
         assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
         assert!(
             to_juliasyntax_sexpr(&parsed.cst, &parsed.diagnostics).contains("(vect (return) 1)")

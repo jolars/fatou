@@ -4,9 +4,7 @@ use fatou_parser::parser::{
 };
 
 fn options(edition: SyntaxEdition) -> ParseOptions {
-    ParseOptions {
-        syntax_edition: edition,
-    }
+    ParseOptions::new(edition)
 }
 
 #[test]

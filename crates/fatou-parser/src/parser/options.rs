@@ -75,3 +75,13 @@ impl std::str::FromStr for SyntaxEdition {
 pub struct ParseOptions {
     pub syntax_edition: SyntaxEdition,
 }
+
+impl ParseOptions {
+    /// Select a syntax edition, using defaults for any other options.
+    pub fn new(syntax_edition: SyntaxEdition) -> Self {
+        Self {
+            syntax_edition,
+            ..Self::default()
+        }
+    }
+}

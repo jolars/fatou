@@ -67,9 +67,7 @@ fn read_corpus() -> Vec<Case> {
         }
         cases.push(Case {
             options: fs::read_to_string(entry.path().join("edition.txt"))
-                .map(|v| ParseOptions {
-                    syntax_edition: v.trim().parse().expect("supported fixture edition"),
-                })
+                .map(|v| ParseOptions::new(v.trim().parse().expect("supported fixture edition")))
                 .unwrap_or_default(),
             slug,
             input: fs::read_to_string(&input_path).expect("read input.jl"),
