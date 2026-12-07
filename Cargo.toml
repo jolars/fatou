@@ -1,5 +1,10 @@
 [workspace]
-members = ["crates/fatou-parser", "crates/fatou-formatter", "crates/fatou-wasm"]
+members = [
+    "crates/fatou-dev",
+    "crates/fatou-parser",
+    "crates/fatou-formatter",
+    "crates/fatou-wasm",
+]
 exclude = ["docs/doc-utils"]
 
 [workspace.package]
@@ -9,9 +14,34 @@ license = "MIT"
 repository = "https://github.com/jolars/fatou"
 authors = ["Johan Larsson <johan@jolars.co>"]
 
+# Dependencies shared by the CLI and its internal test harness.
+[workspace.dependencies]
+annotate-snippets = "0.12.16"
+clap = { version = "4.6.1", features = ["derive"] }
+crossbeam-channel = "0.5.16"
+dirs = "7.0.0"
+flate2 = "1.1.10"
+globset = "0.4.18"
+ignore = "0.4.26"
+log = { version = "0.4.32", features = ["release_max_level_info"] }
+lsp-server = "0.10.0"
+lsp-types = "0.97.0"
+memchr = "2.8.3"
+postcard = { version = "1.1.3", features = ["use-std"] }
+rayon = "1.12.0"
+rowan = "0.17.0"
+salsa = "0.28.5"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.157"
+similar = { version = "3.1.1", features = ["text"] }
+smol_str = "0.3.6"
+tar = { version = "0.4.46", default-features = false }
+toml = "1.1.2"
+
 [package]
 name = "fatou"
 version = "0.28.0"
+autolib = false
 edition.workspace = true
 rust-version.workspace = true
 readme = "README.md"
@@ -36,40 +66,39 @@ include = [
     "/LICENSE",
 ]
 
-[lib]
-name = "fatou"
-
 [[bin]]
 name = "fatou"
 path = "src/main.rs"
 
 [dependencies]
-annotate-snippets = "0.12.16"
-clap = { version = "4.6.1", features = ["derive"] }
-crossbeam-channel = "0.5.16"
-dirs = "7.0.0"
+annotate-snippets.workspace = true
+clap.workspace = true
+crossbeam-channel.workspace = true
+dirs.workspace = true
 env_logger = "0.11.10"
 fatou-formatter = { path = "crates/fatou-formatter", version = "0.10.0" }
 fatou-parser = { path = "crates/fatou-parser", version = "0.10.1" }
-flate2 = "1.1.10"
-globset = "0.4.18"
-ignore = "0.4.26"
-log = { version = "0.4.32", features = ["release_max_level_info"] }
-lsp-server = "0.10.0"
-lsp-types = "0.97.0"
-memchr = "2.8.3"
-postcard = { version = "1.1.3", features = ["use-std"] }
-rayon = "1.12.0"
-rowan = "0.17.0"
-salsa = "0.28.5"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.157"
-similar = { version = "3.1.1", features = ["text"] }
-smol_str = "0.3.6"
-tar = { version = "0.4.46", default-features = false }
-toml = "1.1.2"
+flate2.workspace = true
+globset.workspace = true
+ignore.workspace = true
+log.workspace = true
+lsp-server.workspace = true
+lsp-types.workspace = true
+memchr.workspace = true
+postcard.workspace = true
+rayon.workspace = true
+rowan.workspace = true
+salsa.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+smol_str.workspace = true
+tar.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
+# Preserve `fatou::` imports in the in-tree tests, examples, and benchmarks.
+fatou = { package = "fatou-dev", path = "crates/fatou-dev" }
 insta = "1.47.2"
 jsonschema = { version = "0.64.0", default-features = false }
 schemars = "1.2.1"
@@ -102,7 +131,7 @@ debug = true
 strip = "none"
 
 [build-dependencies]
-clap = { version = "4.6.1", features = ["derive"] }
+clap.workspace = true
 clapdown = "0.3.0"
 clap_complete = "4.6.5"
 clap_mangen = "0.3.0"

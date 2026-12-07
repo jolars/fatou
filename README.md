@@ -133,8 +133,9 @@ installation, autofixes, and updates.
 
 ## Library Crates
 
-The parser and formatter are published as standalone, wasm-compatible crates for
-embedding in other tools:
+The root `fatou` package ships the CLI and Julia language server as a single
+executable. To embed the parser or formatter in other tools, use these
+standalone, Wasm-compatible crates:
 
 - [fatou-parser](https://crates.io/crates/fatou-parser): lossless CST parser,
   typed AST wrappers, and incremental reparser.

@@ -597,6 +597,7 @@ dependencies = [
  "crossbeam-channel",
  "dirs",
  "env_logger",
+ "fatou-dev",
  "fatou-formatter",
  "fatou-parser",
  "flate2",
@@ -619,6 +620,35 @@ dependencies = [
  "smol_str",
  "tar",
  "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "fatou-dev"
+version = "0.0.0"
+dependencies = [
+ "annotate-snippets",
+ "clap",
+ "crossbeam-channel",
+ "dirs",
+ "fatou-formatter",
+ "fatou-parser",
+ "flate2",
+ "globset",
+ "ignore",
+ "log",
+ "lsp-server",
+ "lsp-types",
+ "memchr",
+ "postcard",
+ "rayon",
+ "rowan",
+ "salsa",
+ "serde",
+ "serde_json",
+ "similar 3.2.1",
+ "smol_str",
+ "tar",
  "toml",
 ]
 

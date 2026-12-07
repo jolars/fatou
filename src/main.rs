@@ -1,3 +1,8 @@
+#[path = "modules.rs"]
+mod modules;
+
+pub use modules::*;
+
 use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -5,19 +10,19 @@ use std::process::ExitCode;
 use clap::Parser;
 use rayon::prelude::*;
 
-use fatou::cli::{
+use crate::cli::{
     Cli, ColorChoice, Commands, DebugChecksArg, DebugCommand, LintOutput, ParseFormat,
 };
-use fatou::config::{Config, ConfigSource};
-use fatou::debug::{
+use crate::config::{Config, ConfigSource};
+use crate::debug::{
     CheckKind, DebugArtifacts, DebugFailure, build_debug_report, checks_label,
     run_debug_checks_with_options, sanitize_path_for_filename, write_debug_artifacts,
 };
-use fatou::file_discovery::ExcludeFilter;
-use fatou::formatter::{self, FormatStyle};
-use fatou::linter::{self, LintStatus, OutputMode, RenderOptions};
-use fatou::parse_context::{ContextCatalog, EditionSelection, EditionSource, SourceContext};
-use fatou::parser::{SyntaxEdition, parse_with_options, to_juliasyntax_sexpr_with_options};
+use crate::file_discovery::ExcludeFilter;
+use crate::formatter::FormatStyle;
+use crate::linter::{LintStatus, OutputMode, RenderOptions};
+use crate::parse_context::{ContextCatalog, EditionSelection, EditionSource, SourceContext};
+use crate::parser::{SyntaxEdition, parse_with_options, to_juliasyntax_sexpr_with_options};
 
 fn main() -> ExitCode {
     env_logger::init();
@@ -117,7 +122,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 syntax_edition.map(Into::into),
             )
         }
-        Commands::Lsp => fatou::lsp::run()
+        Commands::Lsp => crate::lsp::run()
             .map(|()| ExitCode::SUCCESS)
             .map_err(|err| err.to_string()),
         Commands::Debug { command } => match command {
@@ -171,7 +176,7 @@ fn run_debug_format(
         return Ok(ExitCode::from(2));
     }
     let files =
-        fatou::file_discovery::collect_julia_files(paths, exclude).map_err(|e| e.to_string())?;
+        crate::file_discovery::collect_julia_files(paths, exclude).map_err(|e| e.to_string())?;
     if files.is_empty() {
         if exclude.force() {
             return Ok(ExitCode::SUCCESS);
@@ -396,7 +401,7 @@ fn run_parse(
     let selections = if let Some(path) = file.filter(|_| syntax_edition.is_none()) {
         let (config, source) = load_config(config_path, no_config)?;
         let entries = resolved_entries(&config, &source, &[path.to_path_buf()])?;
-        let path = fatou::incremental::normalize_path(path);
+        let path = crate::incremental::normalize_path(path);
         let buffers =
             std::collections::BTreeMap::from([(path.clone(), std::sync::Arc::from(text.as_str()))]);
         let catalog = ContextCatalog::discover(
@@ -480,7 +485,7 @@ fn run_format(
     let paths = match inputs_or_exit(&paths, "format", FORMAT_MISSING_INPUT) {
         Inputs::Stdin => {
             let text = read_source(None)?;
-            let formatted = fatou::parse_context::format_source(
+            let formatted = crate::parse_context::format_source(
                 &text,
                 style,
                 safe,
@@ -492,7 +497,7 @@ fn run_format(
         Inputs::Paths(paths) => paths,
     };
 
-    let context_files = fatou::file_discovery::collect_julia_files(paths, exclude)
+    let context_files = crate::file_discovery::collect_julia_files(paths, exclude)
         .map_err(|error| error.to_string())?;
     let catalog = ContextCatalog::discover(
         &context_files,
@@ -536,14 +541,14 @@ fn run_format(
     }
 
     let files =
-        fatou::file_discovery::collect_julia_files(paths, exclude).map_err(|e| e.to_string())?;
+        crate::file_discovery::collect_julia_files(paths, exclude).map_err(|e| e.to_string())?;
     if safe {
         let outcomes: Vec<_> = files
             .par_iter()
             .map(|path| {
                 let original = std::fs::read_to_string(path)
                     .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-                let formatted = fatou::parse_context::format_source(
+                let formatted = crate::parse_context::format_source(
                     &original,
                     style,
                     true,
@@ -567,7 +572,7 @@ fn run_format(
     files.par_iter().try_for_each(|path| {
         let original = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
         let formatted =
-            fatou::parse_context::format_source(&original, style, false, catalog.selections(path))
+            crate::parse_context::format_source(&original, style, false, catalog.selections(path))
                 .map_err(|e| e.to_string())?;
         if formatted != original {
             std::fs::write(path, formatted).map_err(|e| e.to_string())?;
@@ -587,7 +592,7 @@ fn run_lint(
     config: &Config,
     entry_points: &[PathBuf],
     exclude: &ExcludeFilter,
-    julia_target: Option<fatou::julia_version::VersionRange>,
+    julia_target: Option<crate::julia_version::VersionRange>,
     syntax_edition: Option<SyntaxEdition>,
 ) -> Result<ExitCode, String> {
     // `lint` has no stdin pipeline (findings are reported against a path), so
@@ -606,7 +611,7 @@ fn run_lint(
     let scripts = if entry_points.is_empty() {
         None
     } else {
-        Some(fatou::script_loading::analyze_with_edition(
+        Some(crate::script_loading::analyze_with_edition(
             entry_points,
             syntax_edition,
         )?)
@@ -698,9 +703,9 @@ fn run_lint(
 /// Resolve the workspace defaults before discovering membership, so disabling
 /// a loose-file default cannot accidentally prevent package analysis. Script
 /// defaults are a subset of these rules, and explicit selections still win.
-fn wants_project_resolution(config: &fatou::config::LintConfig) -> bool {
+fn wants_project_resolution(config: &crate::config::LintConfig) -> bool {
     let (rules, _) = linter::ResolvedRules::resolve_for_workspace(config);
-    fatou::linter::rules::RESOLUTION_RULES
+    crate::linter::rules::RESOLUTION_RULES
         .iter()
         .any(|id| rules.enabled().contains(id))
 }
@@ -712,16 +717,16 @@ fn wants_project_resolution(config: &fatou::config::LintConfig) -> bool {
 fn harvest_project(
     paths: &[PathBuf],
     syntax_edition: Option<SyntaxEdition>,
-) -> Option<fatou::index::HarvestedLibrary> {
-    use fatou::environment::{self, EnvContext};
+) -> Option<crate::index::HarvestedLibrary> {
+    use crate::environment::{self, EnvContext};
     let anchor = lint_anchor(paths);
     let env = environment::resolve(&EnvContext::from_process(anchor.clone()))
         .ok()
         .flatten()?;
     let pool = rayon::ThreadPoolBuilder::new().build().ok()?;
-    let cache = fatou::index::IndexCache::open();
+    let cache = crate::index::IndexCache::open();
     let mut library =
-        fatou::index::harvest_libraries_parallel(std::slice::from_ref(&env), cache.as_ref(), &pool);
+        crate::index::harvest_libraries_parallel(std::slice::from_ref(&env), cache.as_ref(), &pool);
     // Membership uses lexical paths. Use the target's spelling of a workspace
     // root when JULIA_PROJECT reaches it through another alias, including
     // macOS's /var symlink to /private/var.
@@ -740,14 +745,14 @@ fn harvest_project(
         }
     }
     if let Some(edition) = syntax_edition {
-        let options = fatou::parser::ParseOptions {
+        let options = crate::parser::ParseOptions {
             syntax_edition: edition,
         };
         for (name, package) in &library.syntax.packages {
             if !library.workspaces.contains(name) {
                 continue;
             }
-            let index = std::sync::Arc::new(fatou::index::harvest_package_with_options(
+            let index = std::sync::Arc::new(crate::index::harvest_package_with_options(
                 &package.root,
                 name,
                 options,
@@ -788,17 +793,17 @@ fn run_lint_fix(
     config: &Config,
     exclude: &ExcludeFilter,
     entry_points: &[PathBuf],
-    library: Option<&fatou::index::HarvestedLibrary>,
-    julia_target: Option<fatou::julia_version::VersionRange>,
+    library: Option<&crate::index::HarvestedLibrary>,
+    julia_target: Option<crate::julia_version::VersionRange>,
     syntax_edition: Option<SyntaxEdition>,
 ) -> Result<ExitCode, String> {
     let use_color = color_enabled(color, std::io::stderr().is_terminal());
     let files =
-        fatou::file_discovery::collect_julia_files(&paths, exclude).map_err(|e| e.to_string())?;
+        crate::file_discovery::collect_julia_files(&paths, exclude).map_err(|e| e.to_string())?;
     let script_context = (!entry_points.is_empty()).then(|| {
         let catalog =
-            fatou::script_loading::load_contexts(entry_points, &Default::default(), syntax_edition);
-        let scripts = fatou::project::scripts::ScriptAnalysis::from_catalog(entry_points, &catalog);
+            crate::script_loading::load_contexts(entry_points, &Default::default(), syntax_edition);
+        let scripts = crate::project::scripts::ScriptAnalysis::from_catalog(entry_points, &catalog);
         (catalog, scripts)
     });
     let (batch, unknown_rules) = linter::check::LintBatch::new(
@@ -824,10 +829,10 @@ fn run_lint_fix(
                     } else {
                         let mut catalog = script_catalog.clone();
                         catalog.sources.insert(
-                            fatou::incremental::normalize_path(path),
+                            crate::incremental::normalize_path(path),
                             Ok(std::sync::Arc::from(text)),
                         );
-                        updated = fatou::project::scripts::ScriptAnalysis::from_catalog(
+                        updated = crate::project::scripts::ScriptAnalysis::from_catalog(
                             entry_points,
                             &catalog,
                         );
@@ -864,7 +869,7 @@ fn run_lint_fix(
     }
     if !entry_points.is_empty() || library.is_some() {
         let scripts = (!entry_points.is_empty())
-            .then(|| fatou::script_loading::analyze_with_edition(entry_points, syntax_edition))
+            .then(|| crate::script_loading::analyze_with_edition(entry_points, syntax_edition))
             .transpose()?;
         let project = match &scripts {
             Some(scripts) => linter::ProjectContext::Scripts { library, scripts },
@@ -938,9 +943,9 @@ fn resolve_julia_target(
     cli: Option<&str>,
     config: &Config,
     anchor: &Path,
-) -> Option<fatou::julia_version::VersionRange> {
+) -> Option<crate::julia_version::VersionRange> {
     if let Some(spec) = cli {
-        return match fatou::julia_version::parse_compat(spec) {
+        return match crate::julia_version::parse_compat(spec) {
             Ok(range) => Some(range),
             Err(_) => {
                 eprintln!("warning: --julia-version `{spec}` is not a valid Julia version");
@@ -951,7 +956,7 @@ fn resolve_julia_target(
     if let Some(range) = config.julia.version {
         return Some(range);
     }
-    fatou::environment::discover_julia_target(anchor)
+    crate::environment::discover_julia_target(anchor)
 }
 
 fn style_with_overrides(
@@ -1055,7 +1060,7 @@ fn resolved_entries(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fatou::config::LintConfig;
+    use crate::config::LintConfig;
 
     fn paths(entries: &[&str]) -> Vec<PathBuf> {
         entries.iter().map(PathBuf::from).collect()
@@ -1126,7 +1131,7 @@ mod tests {
             ..Default::default()
         }));
         assert!(!wants_project_resolution(&LintConfig {
-            ignore: fatou::linter::rules::RESOLUTION_RULES
+            ignore: crate::linter::rules::RESOLUTION_RULES
                 .iter()
                 .map(|id| (*id).into())
                 .collect(),
@@ -1153,7 +1158,7 @@ mod tests {
             config.ignore.push("unused-import".to_string());
             assert_eq!(wants_project_resolution(&config), keeps_defaults);
             config.ignore.extend(
-                fatou::linter::rules::RESOLUTION_RULES
+                crate::linter::rules::RESOLUTION_RULES
                     .iter()
                     .map(|id| (*id).into()),
             );

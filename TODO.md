@@ -22,9 +22,8 @@
 - [x] Return a typed error for invalid range formatting selections. Reserve
   `Ok(None)` for valid selections the formatter skips. Document UTF-8 byte
   offsets and how the replacement span can widen.
-- [ ] Define the root `fatou` package's supported surface around the CLI,
-  configuration, and LSP integration. Narrow its Rust exports or put internal
-  APIs behind an explicitly unstable opt-in.
+- [x] Make the root `fatou` package binary-only and keep Rust test and tooling
+  access in the unpublished `fatou-dev` crate.
 - [ ] Define CLI exit statuses for findings, formatting drift, and execution
   errors. Propagate lint JSON serialization failures, including for non-UTF-8
   paths, and document the array schema, byte ranges, and stdout/stderr

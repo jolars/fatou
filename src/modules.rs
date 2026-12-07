@@ -1,3 +1,4 @@
+// Shared by the CLI crate root and the unpublished development library.
 pub use fatou_parser::{ast, parser, syntax};
 
 pub mod cli;
@@ -15,7 +16,7 @@ pub mod lsp;
 pub mod parse_context;
 pub mod project;
 pub mod project_files;
-mod registry;
+pub(crate) mod registry;
 pub mod resolve;
 pub mod script_loading;
 pub mod semantic;

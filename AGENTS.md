@@ -11,8 +11,9 @@ Fatou is a Rust CLI for Julia with a lossless incremental parser, canonical
 formatter, semantic linter, language server, and static package/environment
 index. It is a Cargo workspace (edition 2024): the root `fatou` package plus
 `crates/fatou-parser`, `crates/fatou-formatter`, and the unpublished
-`crates/fatou-wasm` playground bridge. The root re-exports parser modules as
-`fatou::{ast, parser, syntax}`.
+`crates/fatou-wasm` playground bridge. The root package is binary-only.
+`crates/fatou-dev` is an unpublished library for root integration tests,
+benchmarks, and examples, which import it as `fatou`.
 
 The dependency direction is source text → parser/CST → typed AST → single-file
 semantics → project projections and resolution → linter, index, CLI, and LSP

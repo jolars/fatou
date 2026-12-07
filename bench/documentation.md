@@ -36,8 +36,10 @@ serialization. On small inputs these can hide the handler's improvement.
 The ignored `lsp::documentation_bench::warm_markdown_requests` test measures the
 same cached LSP handlers without transport or scheduling. To compare an older
 revision, copy this test module and its `#[cfg(test)]` declaration in
-`src/lsp.rs` into a detached worktree of that revision. Build each with
-`cargo test --release --lib --no-run`, saving the reported test executable.
+`src/lsp.rs` into a detached worktree of that revision. Build with
+`cargo test --release --bin fatou --no-run`. For revisions that still have a
+root library target, use `cargo test --release --lib --no-run`. Save the
+reported test executable from each build.
 
 Write a benchmark source using `fixture(n) + PROBES` from
 `bench/lsp_documentation.py`, or append `PROBES` to the real file. Then run:
@@ -46,7 +48,7 @@ Write a benchmark source using `fixture(n) + PROBES` from
 FATOU_DOC_BENCH_SOURCE=/tmp/fatou-doc-500.jl \
 FATOU_DOC_BENCH_OUTPUT=/tmp/handler-before.json \
   taskset -c 2 /tmp/fatou-doc-handler-before \
-  lsp::documentation_bench::warm_markdown_requests --ignored --exact
+  lsp::documentation_bench::warm_markdown_requests --ignored
 ```
 
 Each execution records 20 samples of 20 calls, after warming analysis and the
