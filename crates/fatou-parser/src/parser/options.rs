@@ -72,6 +72,7 @@ impl std::str::FromStr for SyntaxEdition {
 
 /// Resolved parsing options. The parser never discovers projects or invokes Julia.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub struct ParseOptions {
     pub syntax_edition: SyntaxEdition,
 }
