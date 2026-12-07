@@ -21,7 +21,7 @@ fn formatting_and_verification_share_the_selected_edition() {
 
 #[test]
 fn formatting_reparses_and_is_idempotent_in_each_edition() {
-    for edition in SyntaxEdition::ALL {
+    for &edition in SyntaxEdition::ALL {
         for width in [24, 80] {
             for newline in ["\n", "\r\n"] {
                 let options = FormatOptions {
