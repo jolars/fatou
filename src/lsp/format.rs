@@ -9,18 +9,16 @@ use similar::DiffTag;
 
 #[cfg(test)]
 use crate::formatter::format_with_style;
-use crate::formatter::{
-    FormatOptions, FormatStyle, RangeFormatted, format_node_with_options, format_range_with_options,
-};
+use crate::formatter::{FormatOptions, FormatStyle};
 use crate::incremental::Analysis;
 use crate::parser::{ParseDiagnostic, ParseOptions, ParseOutput, parse_with_options};
 use crate::syntax::SyntaxNode;
 use crate::text::edit::apply_text_edits;
 use crate::text::line_diff::bounded_line_diff;
 use crate::text::{LineIndex, PositionEncoding, TextBuffer};
-use fatou_formatter::verify::{
-    VerificationError, verify_format_from_parse, verify_format_with_options,
-};
+use fatou_formatter::RangeFormatted;
+use fatou_formatter::internal::{format_node, format_node_range, verify_format_from_parse};
+use fatou_formatter::verify::{VerificationError, verify_format_with_options};
 
 /// Verify the complete document a client would produce from these edits.
 /// Checking the spliced document also covers syntax and comments outside a
@@ -108,14 +106,7 @@ pub(crate) fn format_edits_via_db(
             return None;
         }
         let root = snapshot.parsed_tree(file);
-        let formatted = format_node_with_options(
-            &root,
-            FormatOptions {
-                style,
-                parse_options: snapshot.options_for_path(path),
-            },
-        )
-        .ok();
+        let formatted = format_node(&root, style).ok();
         Some(formatted.map(|formatted| edits_for_formatted(text, formatted, encoding)))
     }));
     match cached {
@@ -150,10 +141,9 @@ pub fn compute_format_edits_with_options(
 ) -> Option<Vec<TextEdit>> {
     let formatted = crate::formatter::format_with_options(
         text,
-        crate::formatter::FormatOptions {
-            style,
-            parse_options: options,
-        },
+        FormatOptions::default()
+            .with_style(style)
+            .with_parse_options(options),
     )
     .ok()?;
     Some(edits_for_formatted(text, formatted, encoding))
@@ -292,10 +282,6 @@ pub(crate) fn format_range_edits_via_db(
     style: FormatStyle,
     encoding: PositionEncoding,
 ) -> Option<Vec<TextEdit>> {
-    let options = FormatOptions {
-        style,
-        parse_options: snapshot.options_for_path(path),
-    };
     let cached = salsa::Cancelled::catch(AssertUnwindSafe(|| {
         let file = snapshot.lookup_file(path)?;
         let tracked = snapshot.file_text_arc(file);
@@ -309,9 +295,9 @@ pub(crate) fn format_range_edits_via_db(
     let root = match cached {
         Ok(Some(root)) => root,
         // Cache miss (`Ok(None)`) or a racing write (`Err`): re-parse from text.
-        Ok(None) | Err(_) => parse_with_options(text, options.parse_options).cst,
+        Ok(None) | Err(_) => parse_with_options(text, snapshot.options_for_path(path)).cst,
     };
-    range_edits_from_tree(&root, text, &text.line_index(), range, options, encoding)
+    range_edits_from_tree(&root, text, &text.line_index(), range, style, encoding)
 }
 
 /// Compute the LSP `TextEdit`s to format the statements `range` touches,
@@ -337,17 +323,7 @@ pub fn compute_format_range_edits_with_options(
     options: ParseOptions,
 ) -> Option<Vec<TextEdit>> {
     let root = parse_with_options(text, options).cst;
-    range_edits_from_tree(
-        &root,
-        text,
-        &LineIndex::new(text),
-        range,
-        FormatOptions {
-            style,
-            parse_options: options,
-        },
-        encoding,
-    )
+    range_edits_from_tree(&root, text, &LineIndex::new(text), range, style, encoding)
 }
 
 fn range_edits_from_tree(
@@ -355,19 +331,19 @@ fn range_edits_from_tree(
     text: &str,
     line_index: &LineIndex,
     range: Range,
-    options: FormatOptions,
+    style: FormatStyle,
     encoding: PositionEncoding,
 ) -> Option<Vec<TextEdit>> {
     let start = line_index.position_to_byte(range.start, encoding);
     let end = line_index.position_to_byte(range.end, encoding);
     let selection = start.min(end)..start.max(end);
-    let formatted = format_range_with_options(root, selection, options).ok()?;
+    let formatted = format_node_range(root, selection, style).ok()?;
     Some(formatted.map_or_else(Vec::new, |formatted| {
         edits_for_range_formatted(text, line_index, formatted, encoding)
     }))
 }
 
-/// The edits replacing a [`format_range`] result's widened span (empty when
+/// The edits replacing a range formatting result's widened span (empty when
 /// that span is already formatted). The edit-geometry twin of
 /// [`edits_for_formatted`], shared by the re-parse and cached-tree paths, and
 /// line-scoped within the widened span the same way.

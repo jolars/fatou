@@ -110,13 +110,13 @@ impl CacheKey {
 }
 
 pub(super) fn system_parse_options(install: &JuliaInstall) -> crate::parser::ParseOptions {
-    crate::parser::ParseOptions {
-        syntax_edition: install
+    crate::parser::ParseOptions::new(
+        install
             .version
             .parse::<crate::julia_version::Version>()
             .map(|version| crate::parser::SyntaxEdition::normalized(version.major, version.minor))
             .unwrap_or_default(),
-    }
+    )
 }
 
 /// A handle to the on-disk index cache rooted at a version-namespaced directory.

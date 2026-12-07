@@ -14,11 +14,12 @@
 - [x] Keep parser diagnostic kinds private. Document that CST shape can evolve
   and that raw Rowan kind numbers and oracle S-expressions are
   version-specific.
-- [ ] Narrow the formatter API to text, verified text, CST, and range
-  formatting. Make the layout IR, lowering, and printer private. Provide
-  extensible construction for `FormatStyle`, `FormatOptions`, and
-  `ParseOptions`. Decide whether to commit to Rowan interoperability across
-  the parser and formatter crates.
+- [x] Narrow the supported formatter API to text and byte-range formatting
+  and text verification. Keep CST formatting and verification helpers
+  available for Fatou's own integrations without a Rowan compatibility
+  commitment from the formatter. Make the layout IR, lowering, and printer
+  private. Provide extensible construction for `FormatStyle`, `FormatOptions`,
+  and `ParseOptions`.
 - [x] Return a typed error for invalid range formatting selections. Reserve
   `Ok(None)` for valid selections the formatter skips. Document UTF-8 byte
   offsets and how the replacement span can widen.

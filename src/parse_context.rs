@@ -129,9 +129,7 @@ pub fn metadata_issues(path: &Path, text: &str) -> Vec<EditionIssue> {
 impl EditionSelection {
     pub fn known(edition: SyntaxEdition) -> Self {
         Self {
-            options: ParseOptions {
-                syntax_edition: edition,
-            },
+            options: ParseOptions::new(edition),
             certain: true,
             issue: None,
         }
@@ -139,9 +137,7 @@ impl EditionSelection {
 
     fn invalid(path: &Path, edition: SyntaxEdition, range: Range<usize>, message: String) -> Self {
         Self {
-            options: ParseOptions {
-                syntax_edition: edition,
-            },
+            options: ParseOptions::new(edition),
             certain: false,
             issue: Some(EditionIssue {
                 path: path.to_path_buf(),
@@ -1071,10 +1067,9 @@ pub fn format_source(
         if !editions.insert(parse_options) {
             continue;
         }
-        let options = crate::formatter::FormatOptions {
-            style,
-            parse_options,
-        };
+        let options = crate::formatter::FormatOptions::default()
+            .with_style(style)
+            .with_parse_options(parse_options);
         let formatted = if safe || selections.len() > 1 || parse_options != ParseOptions::default()
         {
             crate::formatter::format_verified_with_options(text, options)

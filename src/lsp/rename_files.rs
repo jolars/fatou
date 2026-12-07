@@ -118,7 +118,7 @@ fn collect_edits(
             // sees a required edit, the move needs a known loading context.
             SyntaxEdition::ALL
                 .iter()
-                .map(|&syntax_edition| ParseOptions { syntax_edition })
+                .map(|&syntax_edition| ParseOptions::new(syntax_edition))
                 .collect()
         } else if contexts.is_empty() {
             BTreeSet::from([snapshot.parse_options(file)])

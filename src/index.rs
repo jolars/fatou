@@ -452,9 +452,7 @@ pub fn harvest_libraries(envs: &[Environment]) -> HarvestedLibrary {
             let index = harvest_package_with_options(
                 source,
                 &package.name,
-                crate::parser::ParseOptions {
-                    syntax_edition: package.syntax_edition,
-                },
+                crate::parser::ParseOptions::new(package.syntax_edition),
             );
             lib.packages.insert(package.name.clone(), Arc::new(index));
             lib.roots.insert(package.name.clone(), source.clone());
@@ -609,9 +607,7 @@ fn install_syntax(envs: &[Environment], lib: &mut HarvestedLibrary) {
                 }
                 continue;
             }
-            let options = ParseOptions {
-                syntax_edition: package.syntax_edition,
-            };
+            let options = ParseOptions::new(package.syntax_edition);
             sources.insert(package.name.clone(), source.clone());
             if !lib.syntax.packages.contains_key(&package.name) {
                 lib.syntax.variants.insert(
@@ -718,9 +714,7 @@ fn harvest_package_cached(
     let index = harvest_package_with_options(
         source,
         name,
-        crate::parser::ParseOptions {
-            syntax_edition: package.syntax_edition,
-        },
+        crate::parser::ParseOptions::new(package.syntax_edition),
     );
     if let (Some(cache), Some(key)) = (cache, key.as_ref()) {
         cache.store(name, key, &index);

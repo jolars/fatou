@@ -182,10 +182,7 @@ fn bench_file(label: &str, source: &str) {
     // keep the CRLF and find nothing to do, so force LF: now every line differs
     // and the diff covers the whole file, buying nothing a single replacement
     // does not.
-    let forced_lf = FormatStyle {
-        line_ending: LineEnding::Lf,
-        ..style
-    };
+    let forced_lf = style.with_line_ending(LineEnding::Lf);
     row(
         "CRLF, line-ending forced LF",
         &formatted.replace('\n', "\r\n"),

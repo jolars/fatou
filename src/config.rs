@@ -154,11 +154,10 @@ pub struct FormatConfig {
 // about `fatou.toml`.
 impl From<&FormatConfig> for FormatStyle {
     fn from(config: &FormatConfig) -> Self {
-        FormatStyle {
-            line_width: config.line_width,
-            indent_width: config.indent_width,
-            line_ending: config.line_ending,
-        }
+        FormatStyle::default()
+            .with_line_width(config.line_width)
+            .with_indent_width(config.indent_width)
+            .with_line_ending(config.line_ending)
     }
 }
 

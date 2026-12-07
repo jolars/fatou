@@ -208,10 +208,9 @@ fn run_debug_format(
                     for options in catalog.options(path) {
                         let mut view = run_debug_checks_with_options(
                             &content,
-                            formatter::FormatOptions {
-                                style,
-                                parse_options: options,
-                            },
+                            formatter::FormatOptions::default()
+                                .with_style(style)
+                                .with_parse_options(options),
                             checks,
                         );
                         if artifacts.losslessness.is_none() {
@@ -745,9 +744,7 @@ fn harvest_project(
         }
     }
     if let Some(edition) = syntax_edition {
-        let options = crate::parser::ParseOptions {
-            syntax_edition: edition,
-        };
+        let options = crate::parser::ParseOptions::new(edition);
         for (name, package) in &library.syntax.packages {
             if !library.workspaces.contains(name) {
                 continue;

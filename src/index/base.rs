@@ -159,9 +159,9 @@ fn harvest_system_one(
                     .options
                 })
             })
-            .unwrap_or(crate::parser::ParseOptions {
-                syntax_edition: crate::parser::SyntaxEdition::OLDEST,
-            }),
+            .unwrap_or(crate::parser::ParseOptions::new(
+                crate::parser::SyntaxEdition::OLDEST,
+            )),
         SystemKind::Base | SystemKind::Core => system_parse_options(install),
     };
     let key = CacheKey::for_system_with_options(install, options);

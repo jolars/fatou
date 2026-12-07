@@ -123,9 +123,7 @@ fn a_manifest_uses_the_installed_stdlib_or_its_pinned_replacement() {
     };
     let manifest = tmp.path().join("Manifest.toml");
     let header = format!("[[deps.Statistics]]\nuuid = '{}'\n", nil_uuid());
-    let options = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia114,
-    };
+    let options = ParseOptions::new(SyntaxEdition::Julia114);
     let pool = pool(2);
     for (source, kind, edition, export, pin) in [
         (

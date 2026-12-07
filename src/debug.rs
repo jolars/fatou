@@ -229,14 +229,7 @@ pub fn run_debug_checks_for_file(
     style: FormatStyle,
     checks: DebugChecksArg,
 ) -> DebugArtifacts {
-    run_debug_checks_with_options(
-        content,
-        FormatOptions {
-            style,
-            ..FormatOptions::default()
-        },
-        checks,
-    )
+    run_debug_checks_with_options(content, FormatOptions::default().with_style(style), checks)
 }
 
 /// Check invariants using the selected edition for every parse and format pass.

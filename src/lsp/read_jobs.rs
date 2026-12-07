@@ -1364,9 +1364,7 @@ mod tests {
         let expected = super::super::symbols::compute_document_symbols_with_options(
             &text,
             PositionEncoding::Utf16,
-            crate::parser::ParseOptions {
-                syntax_edition: SyntaxEdition::Julia113,
-            },
+            crate::parser::ParseOptions::new(SyntaxEdition::Julia113),
         );
         assert_eq!(
             result.response_result.unwrap(),

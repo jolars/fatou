@@ -6,10 +6,9 @@ use rayon::prelude::*;
 use similar::DiffTag;
 
 use crate::file_discovery::{ExcludeFilter, FileDiscoveryError, collect_julia_files};
-use crate::formatter::core::{
-    FormatError, VerifiedFormatError, format_verified_with_style, format_with_style,
+use crate::formatter::{
+    FormatError, FormatStyle, VerifiedFormatError, format_verified_with_style, format_with_style,
 };
-use crate::formatter::style::FormatStyle;
 use crate::text::line_diff::bounded_line_diff;
 
 pub struct ChangedFile {

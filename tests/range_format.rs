@@ -60,11 +60,9 @@ fn apply(text: &str, edits: &[TextEdit]) -> String {
 
 /// A width that forces the three-operand chains below to break.
 fn narrow() -> FormatStyle {
-    FormatStyle {
-        line_width: 16,
-        indent_width: 4,
-        ..FormatStyle::default()
-    }
+    FormatStyle::default()
+        .with_line_width(16)
+        .with_indent_width(4)
 }
 
 #[test]

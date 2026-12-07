@@ -146,12 +146,8 @@ fn a_source_keeps_distinct_edition_parses_and_semantic_models() {
     use fatou::parser::ParseOptions;
     let db = IncrementalDatabase::default();
     let file = db.add_file("typegroup = 1\n");
-    let old = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia113,
-    };
-    let new = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia114,
-    };
+    let old = ParseOptions::new(SyntaxEdition::Julia113);
+    let new = ParseOptions::new(SyntaxEdition::Julia114);
     assert!(
         parsed_document_with_options(&db, file, old)
             .diagnostics
@@ -1239,12 +1235,8 @@ fn changed_editions_exclude_stale_indexes_until_the_matching_variant_arrives() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("Project.toml");
     std::fs::write(&project, "[syntax]\njulia_version = \"1.13\"\n").unwrap();
-    let old = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia113,
-    };
-    let new = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia114,
-    };
+    let old = ParseOptions::new(SyntaxEdition::Julia113);
+    let new = ParseOptions::new(SyntaxEdition::Julia114);
     let index = Arc::new(PackageIndex {
         name: "Foo".into(),
         root: fatou::index::harvest_tree(&fatou::parser::parse("").cst),
@@ -1385,12 +1377,8 @@ fn cached_include_membership_follows_each_environment_when_editions_change() {
     use std::{collections::BTreeMap, sync::Arc};
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let old = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia113,
-    };
-    let new = ParseOptions {
-        syntax_edition: SyntaxEdition::Julia114,
-    };
+    let old = ParseOptions::new(SyntaxEdition::Julia113);
+    let new = ParseOptions::new(SyntaxEdition::Julia114);
     let uuid = "1520ce14-60c1-5f80-bbc7-55ef81b5835c".parse().unwrap();
     std::fs::create_dir(root.join("a")).unwrap();
     std::fs::create_dir(root.join("b")).unwrap();
