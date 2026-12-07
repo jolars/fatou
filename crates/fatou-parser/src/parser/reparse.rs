@@ -99,9 +99,10 @@ pub fn fingerprint(node: &SyntaxNode) -> String {
     out
 }
 
-/// Which strategy produced a [`Reparsed`]. Surfaced for tests and benchmarks.
-/// Ordered cheapest-first, so a chain of reparses can report the most
-/// expensive tier it had to reach with [`Ord::max`].
+/// Which strategy produced a [`Reparsed`], for logging and measurement.
+/// The strategy for a given edit may change between releases. A batch reports
+/// the highest tier it used.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ReparseTier {
     /// A single leaf token was relexed in isolation and spliced in place.
@@ -112,28 +113,17 @@ pub enum ReparseTier {
     TopLevel,
 }
 
-/// The result of a successful incremental reparse: the new whole-file green
-/// tree and its parse diagnostics (absolute offsets in the new text).
+/// The result of an incremental reparse. The whole-file green tree and
+/// diagnostics match a fresh parse of the new text under the same options.
 #[derive(Debug, Clone)]
 pub struct Reparsed {
     pub green: GreenNode,
+    /// Diagnostics with absolute byte offsets in the new text.
     pub diagnostics: Vec<ParseDiagnostic>,
+    /// The strategy that produced the result, for instrumentation.
     pub tier: ReparseTier,
 }
 
-/// Attempt an incremental reparse of the previous parse (`prev_green`, parsed
-/// from `prev_text` with `prev_diags`) under `edit`, which transforms
-/// `prev_text` into `new_text`. Returns `None` when no incremental strategy
-/// applies — the caller must then do a full parse.
-///
-/// In debug builds every successful reparse is checked against a full parse
-/// of `new_text` (Tenet 4): tree fingerprint and diagnostics vector must be
-/// identical.
-///
-/// `edit` is not trusted, for the same reason [`reparse_edits`]'s chain is
-/// not: one that does not fit `prev_text` — a stale range, a buffer that moved
-/// underneath it — is rejected here rather than applied at offsets that would
-/// panic on a slice.
 fn reparse_same_options(
     options: ParseOptions,
     prev_text: &str,
@@ -145,6 +135,14 @@ fn reparse_same_options(
     if !fits(prev_text, edit) {
         return None;
     }
+    // Verify the exact transform without allocating a copy of the buffer.
+    let suffix = new_text
+        .strip_prefix(&prev_text[..edit.range.start])?
+        .strip_prefix(&edit.insert)?;
+    if suffix != &prev_text[edit.range.end..] {
+        return None;
+    }
+
     let result = reparse_impl(options, prev_text, prev_green, prev_diags, edit, new_text)?;
     assert_matches_full_parse(options, &result, new_text);
     Some(result)
@@ -162,10 +160,8 @@ fn reparse_same_options(
 /// offering it first is the difference between a hit and a
 /// `region_is_too_wide` bail (`benches/reparse.rs`).
 ///
-/// A single edit is verified against both texts without allocating an
-/// intermediate buffer, then passed directly to [`reparse`]. This avoids
-/// recovering an already-known edit with [`diff_edit`]. An empty chain returns
-/// `None`.
+/// A single edit uses the same path as [`reparse`], avoiding a replay buffer
+/// or recovering an already-known edit with [`diff_edit`].
 ///
 /// `edits` is not trusted: a slice that is not the exact transform from
 /// `prev_text` to `new_text` (a stale chain, a buffer that moved underneath
@@ -192,17 +188,6 @@ fn reparse_edits_same_options(
         return None;
     }
     if let [edit] = edits {
-        if !fits(prev_text, edit) {
-            return None;
-        }
-        // Prove the exact transform without rebuilding the buffer or scanning
-        // for edit boundaries the caller already supplied.
-        let suffix = new_text
-            .strip_prefix(&prev_text[..edit.range.start])?
-            .strip_prefix(&edit.insert)?;
-        if suffix != &prev_text[edit.range.end..] {
-            return None;
-        }
         return reparse_same_options(options, prev_text, prev_green, prev_diags, edit, new_text);
     }
 
@@ -1302,6 +1287,9 @@ pub struct ReparseBase<'a> {
 }
 
 /// Incrementally reparse a tree produced with the default parsing options.
+///
+/// The tree and diagnostics must come from parsing `prev_text` with those
+/// options. See [`reparse_with_options`] for validation and fallback behavior.
 pub fn reparse(
     prev_text: &str,
     prev_green: &GreenNode,
@@ -1323,7 +1311,12 @@ pub fn reparse(
     )
 }
 
-/// Reparse under the selected edition, declining a base from another edition.
+/// Incrementally reparse `new_text` from `base` using one edit.
+///
+/// Returns `None` if the options differ from those of the base, the edit range
+/// is invalid or splits a UTF-8 code point, the edit produces different text
+/// from `new_text`, or no incremental strategy applies. On `None`, parse
+/// `new_text` with [`parse_with_options`](crate::parser::parse_with_options).
 pub fn reparse_with_options(
     base: ReparseBase<'_>,
     edit: &Edit,
@@ -1344,6 +1337,10 @@ pub fn reparse_with_options(
 }
 
 /// Replay edits against a tree produced with the default parsing options.
+///
+/// The tree and diagnostics must come from parsing `prev_text` with those
+/// options. See [`reparse_edits_with_options`] for validation and fallback
+/// behavior.
 pub fn reparse_edits(
     prev_text: &str,
     prev_green: &GreenNode,
@@ -1365,8 +1362,13 @@ pub fn reparse_edits(
     )
 }
 
-/// Replay an edit chain under the selected edition. Edition changes require a
-/// full parse, even when the source text has not changed.
+/// Incrementally reparse `new_text` from `base` using a chain of edits.
+///
+/// Each edit's byte range is relative to the text its predecessors produced.
+/// The same validation and fallback rules as [`reparse_with_options`] apply
+/// to the chain: each edit must be valid in its input text and reparse
+/// incrementally, and the final text must match `new_text` exactly. An empty
+/// chain returns `None`.
 pub fn reparse_edits_with_options(
     base: ReparseBase<'_>,
     edits: &[Edit],
@@ -1705,7 +1707,7 @@ mod tests {
     }
 
     #[test]
-    fn reparse_edits_rejects_a_stale_or_invalid_single_edit() {
+    fn both_entry_points_reject_stale_or_invalid_single_edits() {
         let old = "α = 1\nomega = 3\n";
         let parsed = crate::parser::parse(old);
         let green = parsed.cst.green().to_owned();
@@ -1722,6 +1724,10 @@ mod tests {
             (edit(0..1, "X"), old),
         ] {
             assert!(
+                reparse(old, &green, &parsed.diagnostics, &change, actual).is_none(),
+                "reparse must reject {change:?} targeting {actual:?}"
+            );
+            assert!(
                 reparse_edits(
                     old,
                     &green,
@@ -1730,7 +1736,7 @@ mod tests {
                     actual,
                 )
                 .is_none(),
-                "must reject {change:?} targeting {actual:?}"
+                "reparse_edits must reject {change:?} targeting {actual:?}"
             );
         }
     }

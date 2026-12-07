@@ -35,14 +35,13 @@ Trailing junk recovers beside the keyword node and leaves later statements
 available to parse. If that recovery reaches EOF, `parser::ParseDiagnostic`
 reports `premature end of input` with a zero-width range at EOF.
 
-`parser::reparse` tries token, nested-block, and top-level statement splices in
-that order; `ReparseTier::Block` identifies a nested body splice. Block
-fragments retain the owner's grammar context, including module `public`
-declarations and struct fields. Block bodies reset enclosing bracket markers,
-while indexing expressions inside them still parse `begin` and `end` normally.
-Edits at body edges or in constructs with parser recovery fall back to an
-enclosing tier or a full parse. Every successful splice preserves the tree and
-diagnostics of `parse(edited_text)`.
+`parser::reparse` and `parser::reparse_edits` reuse a previous parse. They
+require valid UTF-8 byte ranges and verify that the edits produce the requested
+text exactly. In a batch, each range refers to the text after the preceding
+edits. A successful reparse gives the same tree and diagnostics as a fresh
+parse with the same options. If either function returns `None`, parse the new
+text in full. Use `ReparseTier` for logging and measurement. The strategy and
+whether an edit can be reparsed incrementally may change between releases.
 
 Typed AST navigation is available through `fatou_parser::ast`. Its
 `DocAttachment` view recognizes Julia's ordinary docstrings and exact

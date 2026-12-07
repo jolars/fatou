@@ -4,8 +4,9 @@
 //! Losslessness is the core invariant: `reconstruct(text) == text` for all
 //! inputs. Incremental reparse splicing lives in
 //! [`reparse`] (a single edit) and [`reparse_edits`] (a chain of them); both
-//! return `None` when no strategy applies, and the host's salsa layer
-//! (`fatou::incremental`) then does a full parse.
+//! require the edits to produce the requested text exactly. When validation
+//! fails or no strategy applies, they return `None` and callers can fall back
+//! to a full parse.
 
 mod context;
 mod core;
