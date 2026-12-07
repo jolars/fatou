@@ -2,7 +2,7 @@
 
 ## 1.0.0 preparation
 
-- [ ] Make the parser API extensible. Mark `SyntaxEdition`, `SyntaxKind`,
+- [x] Make the parser API extensible. Mark `SyntaxEdition`, `SyntaxKind`,
   `Expr`, and the Markdown AST enums that can grow as non-exhaustive. Expose
   `SyntaxEdition::ALL` as a slice. Document that the default tracks the latest
   supported edition and that an expression can move from `Expr::Other` to a

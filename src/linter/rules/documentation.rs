@@ -113,10 +113,7 @@ fn collect_code_problems(
                     options,
                 )
             }
-            FenceKind::Plain
-            | FenceKind::Documenter { .. }
-            | FenceKind::DocumenterExtension { .. }
-            | FenceKind::Other(_) => {}
+            _ => {}
         }
     }
 }

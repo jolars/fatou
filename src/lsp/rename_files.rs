@@ -117,8 +117,8 @@ fn collect_edits(
             // A fallback grammar may hide a relevant include. If any edition
             // sees a required edit, the move needs a known loading context.
             SyntaxEdition::ALL
-                .into_iter()
-                .map(|syntax_edition| ParseOptions { syntax_edition })
+                .iter()
+                .map(|&syntax_edition| ParseOptions { syntax_edition })
                 .collect()
         } else if contexts.is_empty() {
             BTreeSet::from([snapshot.parse_options(file)])
