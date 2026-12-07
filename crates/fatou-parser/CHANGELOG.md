@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.0](https://github.com/jolars/fatou/compare/fatou-parser-v0.10.1...fatou-parser-v1.0.0) (2026-12-07)
+
+### Breaking changes
+
+- **parser:** make parse options non-exhaustive ([`7754e79`](https://github.com/jolars/fatou/commit/7754e79f88d415bd0b6a4abcb4116055ba6d67d7))
+- **parser:** keep diagnostic kinds private ([`0665846`](https://github.com/jolars/fatou/commit/0665846d6bdc4c5df115fb44e7ba70d23e04e0a6))
+- **parser:** reject stale single-edit reparses ([`05519c1`](https://github.com/jolars/fatou/commit/05519c14b68ae211ed3104fec652187e5f24e7b8))
+- **parser:** make syntax enums extensible ([`83d0fdc`](https://github.com/jolars/fatou/commit/83d0fdcbd11ab7fa362514dd38baa3c55b6047d0))
+
+### Features
+
+- **parser:** add a constructor for parse options ([`16f4f6c`](https://github.com/jolars/fatou/commit/16f4f6ccab2487ac893cfa66862dc75ddb153aa7))
+
+### Bug Fixes
+
+- **parser:** make parse options non-exhaustive ([`7754e79`](https://github.com/jolars/fatou/commit/7754e79f88d415bd0b6a4abcb4116055ba6d67d7))
+- **parser:** keep diagnostic kinds private ([`0665846`](https://github.com/jolars/fatou/commit/0665846d6bdc4c5df115fb44e7ba70d23e04e0a6))
+- **parser:** reject stale single-edit reparses ([`05519c1`](https://github.com/jolars/fatou/commit/05519c14b68ae211ed3104fec652187e5f24e7b8))
+
 ## [0.10.1](https://github.com/jolars/fatou/compare/fatou-parser-v0.10.0...fatou-parser-v0.10.1) (2026-11-30)
 
 ### Bug Fixes
