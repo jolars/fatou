@@ -28,6 +28,9 @@ in
   # LanguageServer.jl's dependencies may fail to precompile on the oracle nightly.
   env.BENCH_JULIA = "${benchmarkJulia}/bin/julia";
 
+  # Use Nix's pnpm on Linux to avoid downloading a binary with a foreign ELF loader.
+  env.pnpm_config_pm_on_fail = lib.mkIf pkgs.stdenv.isLinux "ignore";
+
   # The npm workerd binary needs the Nix dynamic loader on Linux.
   env.MINIFLARE_WORKERD_PATH = lib.mkIf pkgs.stdenv.isLinux "${pkgs.writeShellScript "fatou-workerd" ''
     cd "${config.devenv.root}/docs"
