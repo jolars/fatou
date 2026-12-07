@@ -104,9 +104,9 @@ independently of the `fatou` CLI.
 `parse` uses Fatou's latest supported Julia syntax edition (currently 1.15).
 This default advances as Fatou adds editions. Embedders can list supported
 editions with `SyntaxEdition::ALL` and select an explicit edition with
-`parse_with_options` and `ParseOptions::new(syntax_edition)`. This selects grammar
-independently of a package's supported Julia runtime range. The engine never
-reads project files.
+`parse_with_options` and `ParseOptions::new(syntax_edition)`. This selects
+grammar independently of a package's supported Julia runtime range. The engine
+never reads project files.
 
 For incremental parsing, pass a `ReparseBase` carrying the previous options to
 `reparse_with_options` or `reparse_edits_with_options`. A change of edition
