@@ -1,6 +1,6 @@
 //! Browser bindings for Fatou's Julia formatter and parse diagnostics.
 
-use fatou_formatter::FormatStyle;
+use fatou_formatter::{FormatStyle, internal::format_node};
 use fatou_parser::parser::{ParseDiagnostic, parse};
 use wasm_bindgen::prelude::*;
 
@@ -62,7 +62,7 @@ fn format_impl(
     if !parsed.diagnostics.is_empty() {
         return Err("Fix the parse errors before formatting.".into());
     }
-    fatou_formatter::format_node(&parsed.cst, style).map_err(|error| error.to_string())
+    format_node(&parsed.cst, style).map_err(|error| error.to_string())
 }
 
 fn to_diagnostics(input: &str, errors: Vec<ParseDiagnostic>) -> Vec<Diagnostic> {
@@ -143,11 +143,9 @@ mod tests {
     #[test]
     fn custom_options_match_the_formatter() {
         let source = "function f(x,y)\n(first=x,second=y,third=x+y)\nend\n";
-        let style = FormatStyle {
-            line_width: 30,
-            indent_width: 8,
-            ..FormatStyle::default()
-        };
+        let style = FormatStyle::default()
+            .with_line_width(30)
+            .with_indent_width(8);
         let formatted = format_impl(source, Some(30.0), Some(8.0)).unwrap();
         assert_eq!(formatted, format_with_style(source, style).unwrap());
         assert!(formatted.contains("\n        "));
