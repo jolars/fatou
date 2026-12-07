@@ -1,35 +1,5 @@
 # Changelog
 
-## [1.0.0](https://github.com/jolars/fatou/compare/v0.28.0...v1.0.0) (2026-12-07)
-
-### Breaking changes
-
-- make the root package binary-only ([`9b050ce`](https://github.com/jolars/fatou/commit/9b050ce3216301194fcde7ec9db0dafe195c9f98))
-- release 1.0.0 ([`aff6490`](https://github.com/jolars/fatou/commit/aff6490f6ee3b4e7afcc31a94242afc448f83cf2))
-
-### Features
-
-- **cli:** decouple format verification from syntax edition ([`4003d5e`](https://github.com/jolars/fatou/commit/4003d5ef57d68c2d28738f7926a8208406ea890f))
-- make the root package binary-only ([`9b050ce`](https://github.com/jolars/fatou/commit/9b050ce3216301194fcde7ec9db0dafe195c9f98))
-
-### Bug Fixes
-
-- **devenv:** use Nix-provided pnpm on Linux ([`82536d5`](https://github.com/jolars/fatou/commit/82536d59a353e4040ca477ba53f9294051aca73d))
-- **lsp:** honor exclusive range formatting endpoints ([`ee864fb`](https://github.com/jolars/fatou/commit/ee864fb57f101a8ac1d4dd76c50b41229408e28d))
-- **deps:** patch `serde_json` vulnerabilities ([`216ad12`](https://github.com/jolars/fatou/commit/216ad1219522c6c4a0e03b7cd99e692016c533c0))
-
-### Performance Improvements
-
-- **lsp:** reuse line indexes for cross-file references ([`15b6cd1`](https://github.com/jolars/fatou/commit/15b6cd15ab1c22b42c85acd4b9e887551c315c7d))
-- **lsp:** filter definition sites before converting ranges ([`add9c39`](https://github.com/jolars/fatou/commit/add9c394950ff44c36e0a6aa5de00a5a32adcbf9))
-- **lint:** reuse method lookups during diagnostics ([`3735ad3`](https://github.com/jolars/fatou/commit/3735ad377edad684345bfbf5ad3abc232e9eab83))
-- **lsp:** cache project syntax edition selection ([`9c20730`](https://github.com/jolars/fatou/commit/9c20730c77b2b1e054951e56cde1a235394feb5e))
-
-### Dependencies
-
-- updated crates/fatou-formatter to v1.0.0
-- updated crates/fatou-parser to v1.0.0
-
 ## [0.28.0](https://github.com/jolars/fatou/compare/v0.27.0...v0.28.0) (2026-11-30)
 
 ### Features

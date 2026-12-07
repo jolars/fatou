@@ -1,11 +1,5 @@
 # Changelog
 
-## [1.0.0](https://github.com/jolars/fatou/compare/fatou-code-v0.28.0...fatou-code-v1.0.0) (2026-12-07)
-
-### Dependencies
-
-- updated fatou to v1.0.0
-
 ## [0.28.0](https://github.com/jolars/fatou/compare/fatou-code-v0.27.0...fatou-code-v0.28.0) (2026-11-30)
 
 ### Dependencies

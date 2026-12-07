@@ -40,7 +40,7 @@ toml = "1.1.2"
 
 [package]
 name = "fatou"
-version = "1.0.0"
+version = "0.28.0"
 autolib = false
 edition.workspace = true
 rust-version.workspace = true
@@ -76,8 +76,8 @@ clap.workspace = true
 crossbeam-channel.workspace = true
 dirs.workspace = true
 env_logger = "0.11.10"
-fatou-formatter = { path = "crates/fatou-formatter", version = "1.0.0" }
-fatou-parser = { path = "crates/fatou-parser", version = "1.0.0" }
+fatou-formatter = { path = "crates/fatou-formatter", version = "0.10.0" }
+fatou-parser = { path = "crates/fatou-parser", version = "0.10.1" }
 flate2.workspace = true
 globset.workspace = true
 ignore.workspace = true
