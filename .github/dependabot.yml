@@ -3,6 +3,7 @@ version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     groups:
@@ -12,6 +13,7 @@ updates:
   - package-ecosystem: "cargo"
     # Cargo workspace members are discovered from the root manifest.
     directory: "/"
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     groups:
@@ -20,6 +22,7 @@ updates:
           - "*"
   - package-ecosystem: "npm"
     directory: "/editors/code"
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     ignore:
@@ -31,6 +34,7 @@ updates:
           - "*"
   - package-ecosystem: "npm"
     directory: "/docs"
+    open-pull-requests-limit: 0
     schedule:
       interval: "weekly"
     groups:
