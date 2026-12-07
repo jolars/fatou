@@ -5,7 +5,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use lsp_types::{Diagnostic, DiagnosticSeverity, Position, Range, TextEdit};
-use rowan::TextRange;
 use similar::DiffTag;
 
 #[cfg(test)]
@@ -361,10 +360,7 @@ fn range_edits_from_tree(
 ) -> Option<Vec<TextEdit>> {
     let start = line_index.position_to_byte(range.start, encoding);
     let end = line_index.position_to_byte(range.end, encoding);
-    let selection = TextRange::new(
-        (start.min(end) as u32).into(),
-        (start.max(end) as u32).into(),
-    );
+    let selection = start.min(end)..start.max(end);
     let formatted = format_range_with_options(root, selection, options).ok()?;
     Some(formatted.map_or_else(Vec::new, |formatted| {
         edits_for_range_formatted(text, line_index, formatted, encoding)
@@ -381,8 +377,8 @@ fn edits_for_range_formatted(
     formatted: RangeFormatted,
     encoding: PositionEncoding,
 ) -> Vec<TextEdit> {
-    let start = usize::from(formatted.range.start());
-    let end = usize::from(formatted.range.end());
+    let start = formatted.range.start;
+    let end = formatted.range.end;
     let old = text.get(start..end);
     if old == Some(formatted.text.as_str()) {
         return Vec::new();

@@ -19,7 +19,7 @@
   extensible construction for `FormatStyle`, `FormatOptions`, and
   `ParseOptions`. Decide whether to commit to Rowan interoperability across
   the parser and formatter crates.
-- [ ] Return a typed error for invalid range formatting selections. Reserve
+- [x] Return a typed error for invalid range formatting selections. Reserve
   `Ok(None)` for valid selections the formatter skips. Document UTF-8 byte
   offsets and how the replacement span can widen.
 - [ ] Define the root `fatou` package's supported surface around the CLI,

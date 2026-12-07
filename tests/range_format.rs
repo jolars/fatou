@@ -82,6 +82,12 @@ fn formats_only_the_selected_statement() {
 }
 
 #[test]
+fn selection_ending_at_next_statement_excludes_it() {
+    let (text, edits) = edits("«a=1\n»b=2\n");
+    assert_eq!(apply(&text, &edits), "a = 1\nb=2\n");
+}
+
+#[test]
 fn formats_a_run_of_statements() {
     let (text, edits) = edits("a=1\n«b =2\nc= 3»\nd =4\n");
     assert_eq!(apply(&text, &edits), "a=1\nb = 2\nc = 3\nd =4\n");
