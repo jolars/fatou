@@ -7,7 +7,9 @@
 //! whole pass remains idempotent while rules land incrementally.
 //! [`print_document`] exercises the IR/printer foundation directly.
 
-use rowan::TextRange;
+use std::ops::Range;
+
+use rowan::{NodeOrToken, TextRange, TextSize};
 
 use crate::formatter::ir::Ir;
 use crate::formatter::printer::{print, print_at};
@@ -24,12 +26,19 @@ pub enum FormatError {
     /// A construct the formatter cannot yet lay out. Unused while `format` is a
     /// lossless passthrough; reserved for when rules can reject input.
     Unsupported(String),
+    /// A range formatting selection with invalid byte offsets.
+    InvalidRange { range: Range<usize> },
 }
 
 impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FormatError::Unsupported(what) => write!(f, "unsupported construct: {what}"),
+            FormatError::InvalidRange { range } => write!(
+                f,
+                "formatting selection {}..{} must use ordered UTF-8 byte boundaries within the source",
+                range.start, range.end
+            ),
         }
     }
 }
@@ -167,31 +176,53 @@ pub fn print_document(doc: &Ir, style: FormatStyle) -> String {
 /// The result of [`format_range`]: replace `range` of the source with `text`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RangeFormatted {
-    /// The widened replacement span: whole statements, from the first selected
-    /// line's significant start (after its leading whitespace, which is kept)
-    /// to the last one's end.
-    pub range: TextRange,
+    /// The half-open UTF-8 byte range to replace in the original source. It
+    /// spans whole statements and may include adjacent lines to align trailing
+    /// comments. It starts after the first line's leading whitespace.
+    pub range: Range<usize>,
     /// The formatted replacement, without a trailing newline.
     pub text: String,
 }
 
-/// Format the statements of `root` that `range` touches, widened to whole
-/// source lines — `textDocument/rangeFormatting`'s core. The deepest `ROOT` or
-/// `BLOCK` covering `range` supplies the statement list and the structural
-/// indent its wrapped lines re-indent to (via
-/// [`print_at`]; the first line keeps its existing leading whitespace since
-/// the replacement starts at its first significant token).
+/// Format the statements of `root` that overlap `range`. The selection uses
+/// half-open UTF-8 byte offsets in the original source. An empty selection
+/// acts as a cursor and may select a statement at its edge.
 ///
-/// `Ok(None)` — no edits — when the selection touches no statement (only
-/// whitespace) or the container has a shape the body model does not handle;
-/// the formatter never mangles what it does not fully model.
+/// Apply the returned [`RangeFormatted::range`], which may extend beyond the
+/// selection. `Ok(None)` indicates a valid selection the formatter skips, such
+/// as a cursor on a blank line. The returned replacement may match the source.
+///
+/// # Errors
+///
+/// Returns [`FormatError::InvalidRange`] if the selection is reversed, extends
+/// outside `root`, or has an endpoint inside a UTF-8 code point.
 pub fn format_range(
     root: &crate::syntax::SyntaxNode,
-    range: TextRange,
+    range: Range<usize>,
     style: FormatStyle,
 ) -> Result<Option<RangeFormatted>, FormatError> {
-    let container = statement_container(root, range);
-    let Some((ir, span)) = lower_body_range(&container, range) else {
+    let bounds = root.text_range();
+    if range.start > range.end
+        || range.start < usize::from(bounds.start())
+        || range.end > usize::from(bounds.end())
+    {
+        return Err(FormatError::InvalidRange { range });
+    }
+    let start = TextSize::new(range.start as u32);
+    let end = TextSize::new(range.end as u32);
+    let is_char_boundary = |offset| match root.covering_element(TextRange::empty(offset)) {
+        NodeOrToken::Token(token) => token
+            .text()
+            .is_char_boundary(usize::from(offset - token.text_range().start())),
+        NodeOrToken::Node(_) => true, // Between tokens or in an empty tree.
+    };
+    if !is_char_boundary(start) || !is_char_boundary(end) {
+        return Err(FormatError::InvalidRange { range });
+    }
+
+    let selection = TextRange::new(start, end);
+    let container = statement_container(root, selection);
+    let Some((ir, span)) = lower_body_range(&container, selection) else {
         return Ok(None);
     };
     let indent = base_indent_level(&container) * style.indent_width as usize;
@@ -205,7 +236,10 @@ pub fn format_range(
         .line_ending
         .resolve_detected(node_source_is_crlf(root));
     let text = apply_line_ending(&text, eol);
-    Ok(Some(RangeFormatted { range: span, text }))
+    Ok(Some(RangeFormatted {
+        range: usize::from(span.start())..usize::from(span.end()),
+        text,
+    }))
 }
 
 /// The deepest statement container — a `ROOT` or `BLOCK` — covering `range`,
@@ -213,10 +247,8 @@ pub fn format_range(
 fn statement_container(root: &SyntaxNode, range: TextRange) -> SyntaxNode {
     let is_container = |kind: SyntaxKind| matches!(kind, SyntaxKind::ROOT | SyntaxKind::BLOCK);
     let found = match root.covering_element(range) {
-        rowan::NodeOrToken::Node(node) => node.ancestors().find(|n| is_container(n.kind())),
-        rowan::NodeOrToken::Token(token) => {
-            token.parent_ancestors().find(|n| is_container(n.kind()))
-        }
+        NodeOrToken::Node(node) => node.ancestors().find(|n| is_container(n.kind())),
+        NodeOrToken::Token(token) => token.parent_ancestors().find(|n| is_container(n.kind())),
     };
     found.unwrap_or_else(|| root.clone())
 }
@@ -251,9 +283,10 @@ pub fn format_node_with_options(
 }
 
 /// Range-format a tree parsed with `options.parse_options`.
+/// See [`format_range`] for selection and replacement semantics.
 pub fn format_range_with_options(
     root: &crate::syntax::SyntaxNode,
-    range: TextRange,
+    range: Range<usize>,
     options: FormatOptions,
 ) -> Result<Option<RangeFormatted>, FormatError> {
     format_range(root, range, options.style)
@@ -262,7 +295,6 @@ pub fn format_range_with_options(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rowan::TextSize;
 
     #[test]
     fn normalizes_operator_spacing() {
@@ -366,22 +398,17 @@ mod tests {
     fn range_formatting_widens_to_a_trailing_comment_run() {
         let source = "a=1 # first\nlong_name=2 # second\nz=3\n";
         let parsed = parse(source);
-        let cursor = TextSize::from(source.find("long_name").unwrap() as u32);
-        let formatted = format_range(
-            &parsed.cst,
-            TextRange::empty(cursor),
-            FormatStyle::default(),
-        )
-        .unwrap()
-        .expect("range should format");
+        let cursor = source.find("long_name").unwrap();
+        let formatted = format_range(&parsed.cst, cursor..cursor, FormatStyle::default())
+            .unwrap()
+            .expect("range should format");
 
         let second_newline = source
             .match_indices('\n')
             .nth(1)
             .map(|(offset, _)| offset)
             .unwrap();
-        assert_eq!(formatted.range.start(), TextSize::from(0));
-        assert_eq!(formatted.range.end(), TextSize::from(second_newline as u32));
+        assert_eq!(formatted.range, 0..second_newline);
         assert_eq!(
             formatted.text,
             "a = 1         # first\nlong_name = 2 # second"

@@ -5692,13 +5692,15 @@ pub(crate) fn lower_body_range(
     let lines = collect_body_lines(container)?;
 
     // Widen the selection to the run of source lines whose significant span
-    // overlaps `range`. The closed comparison keeps an empty (cursor) range
-    // touching a line's edge inside it.
+    // overlaps `range`. A cursor can also select a line at its edge.
     let mut window: Option<(usize, usize)> = None;
     for (idx, line) in lines.iter().enumerate() {
         if let Some(span) = line.range
-            && span.start() <= range.end()
-            && range.start() <= span.end()
+            && if range.is_empty() {
+                span.contains_inclusive(range.start())
+            } else {
+                span.start() < range.end() && range.start() < span.end()
+            }
         {
             let start = window.map_or(idx, |(start, _)| start);
             window = Some((start, idx));

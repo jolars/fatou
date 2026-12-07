@@ -20,13 +20,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use fatou_formatter::rowan::{TextRange, TextSize};
 use fatou_formatter::verify::{
     ast_shape, ast_shape_with_options, verify_format, verify_format_with_options,
 };
 use fatou_formatter::{
-    FormatOptions, FormatStyle, VerificationError, format, format_range, format_with_options,
-    format_with_style,
+    FormatError, FormatOptions, FormatStyle, VerificationError, format, format_range,
+    format_range_with_options, format_with_options, format_with_style,
 };
 use fatou_parser::parser::{ParseOptions, parse_with_options};
 
@@ -178,14 +177,9 @@ fn import_sorting_protects_code_after_a_moved_line_comment() {
     assert_eq!(fatou_formatter::format_verified(input).unwrap(), expected);
 
     let parsed = parse_with_options(input, ParseOptions::default());
-    let cursor = TextSize::try_from(input.find("apple").unwrap()).unwrap();
+    let cursor = input.find("apple").unwrap();
     assert_eq!(
-        format_range(
-            &parsed.cst,
-            TextRange::empty(cursor),
-            FormatStyle::default()
-        )
-        .unwrap(),
+        format_range(&parsed.cst, cursor..cursor, FormatStyle::default()).unwrap(),
         None,
     );
 
@@ -200,24 +194,40 @@ fn import_sorting_protects_code_after_a_moved_line_comment() {
 fn import_sorting_range_includes_the_final_comment() {
     let input = "module Foo\r\nusing Zoo: zebra, apple # apple note\r\nend\r\n";
     let parsed = parse_with_options(input, ParseOptions::default());
-    let cursor = TextSize::try_from(input.find("apple note").unwrap()).unwrap();
-    let edit = format_range(
-        &parsed.cst,
-        TextRange::empty(cursor),
-        FormatStyle::default(),
-    )
-    .unwrap()
-    .unwrap();
+    let cursor = input.find("apple note").unwrap();
+    let edit = format_range(&parsed.cst, cursor..cursor, FormatStyle::default())
+        .unwrap()
+        .unwrap();
     let mut formatted = input.to_owned();
-    formatted.replace_range(
-        usize::from(edit.range.start())..usize::from(edit.range.end()),
-        &edit.text,
-    );
+    formatted.replace_range(edit.range, &edit.text);
     assert_eq!(
         formatted,
         "module Foo\r\nusing Zoo:\r\n    apple, # apple note\r\n    zebra\r\nend\r\n",
     );
     assert_eq!(format(input).unwrap(), formatted);
+}
+
+#[test]
+fn range_formatting_rejects_invalid_byte_offsets() {
+    let input = "é=1";
+    let options = FormatOptions::default();
+    let parsed = parse_with_options(input, options.parse_options);
+    let end = input.len();
+    for range in [end..0, 0..end + 1, 0..usize::MAX, 1..end, 0..1, 1..1] {
+        assert_eq!(
+            format_range_with_options(&parsed.cst, range.clone(), options),
+            Err(FormatError::InvalidRange { range }),
+        );
+    }
+
+    let formatted = format_range(&parsed.cst, end..end, options.style)
+        .unwrap()
+        .unwrap();
+    assert_eq!(formatted.range, 0..end);
+    assert_eq!(formatted.text, "é = 1");
+
+    let empty = parse_with_options("", options.parse_options);
+    assert_eq!(format_range(&empty.cst, 0..0, options.style), Ok(None));
 }
 
 #[test]

@@ -37,10 +37,7 @@ pub mod verify;
 
 /// The `rowan` version this crate's CST types are built on.
 ///
-/// [`format_range`] takes a `rowan::TextRange`, so an embedder has to be able
-/// to name it. Re-exporting the dependency keeps that caller version-matched
-/// with us instead of making them guess a compatible `rowan` in their own
-/// `Cargo.toml`.
+/// Use this re-export to name Rowan types when working directly with the CST.
 pub use rowan;
 
 pub use formatter::{

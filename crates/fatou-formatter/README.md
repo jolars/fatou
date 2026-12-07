@@ -39,6 +39,12 @@ operator outside their argument list. For example, `(@m x\n - y)` formats to
 [fatou-parser](https://crates.io/crates/fatou-parser) CST, whole or a byte range
 of it.
 
+Range formatting takes a half-open range of UTF-8 byte offsets in the original
+source. Empty ranges represent cursor positions. Invalid offsets return
+`FormatError::InvalidRange`, and `Ok(None)` means the formatter skipped a valid
+selection. Apply the returned replacement span, which can extend to complete
+statements and adjacent lines when aligning trailing comments.
+
 ## Status
 
 This crate's API is still early and may change between releases; it is versioned
