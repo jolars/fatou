@@ -7,7 +7,7 @@
   `SyntaxEdition::ALL` as a slice. Document that the default tracks the latest
   supported edition and that an expression can move from `Expr::Other` to a
   typed variant.
-- [ ] Give single-edit and batched reparsing the same validation contract.
+- [x] Give single-edit and batched reparsing the same validation contract.
   Reject stale edits with `None` and guarantee that a successful reparse
   matches a fresh parse under the same options. Treat reparse tiers as
   instrumentation.
