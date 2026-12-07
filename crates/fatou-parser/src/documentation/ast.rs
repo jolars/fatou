@@ -59,6 +59,7 @@ ast_node!(HardBreak, SyntaxKind::HARD_BREAK);
 
 /// A top-level documentation block.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Block {
     Paragraph(Paragraph),
     Heading(Heading),
@@ -124,6 +125,7 @@ impl Document {
 
 /// An inline node or semantically relevant inline token.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Inline {
     Text(SyntaxToken),
     Escape(SyntaxToken),
@@ -481,6 +483,7 @@ impl Interpolation {
 
 /// A statically recognized fenced-code role.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FenceKind {
     Plain,
     Julia,
@@ -513,6 +516,7 @@ impl FenceKind {
 
 /// Core fenced directives documented by Documenter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DocumenterDirective {
     Docs,
     Autodocs,
@@ -584,6 +588,7 @@ impl DocumenterLink {
 
 /// The directive carried by a Documenter-style link destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DocumenterLinkKind<'a> {
     Ref,
     Id,

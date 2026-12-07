@@ -6,6 +6,7 @@ use rowan::Language;
 #[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u16)]
+#[non_exhaustive]
 pub enum SyntaxKind {
     // Nodes.
     ROOT,

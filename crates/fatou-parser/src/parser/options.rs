@@ -1,8 +1,10 @@
 //! Explicit, host-independent Julia syntax selection.
 
 /// A Julia syntax edition supported by this parser. Editions are separate from
-/// the runtime versions a package supports.
+/// the runtime versions a package supports. The default tracks [`Self::LATEST`]
+/// as new editions are added. Select an explicit edition to keep using its grammar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum SyntaxEdition {
     Julia113,
     Julia114,
@@ -10,7 +12,8 @@ pub enum SyntaxEdition {
 }
 
 impl SyntaxEdition {
-    pub const ALL: [Self; 3] = [Self::Julia113, Self::Julia114, Self::Julia115];
+    /// All supported editions, from oldest to newest.
+    pub const ALL: &'static [Self] = &[Self::Julia113, Self::Julia114, Self::Julia115];
     pub const OLDEST: Self = Self::Julia113;
     pub const LATEST: Self = Self::Julia115;
 

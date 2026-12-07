@@ -41,7 +41,7 @@ fn editions_change_grammar_without_losing_source() {
             ("public foo", true, true),
         ] {
             let source = source.replace('\n', newline);
-            for edition in SyntaxEdition::ALL {
+            for &edition in SyntaxEdition::ALL {
                 let parsed = parse_with_options(&source, options(edition));
                 let valid = if edition == SyntaxEdition::Julia113 {
                     old_valid
@@ -105,17 +105,23 @@ fn old_loop_exits_leave_the_delimiter_for_the_enclosing_expression() {
 }
 
 #[test]
-fn legacy_parse_uses_latest_edition() {
+fn default_parse_uses_latest_edition() {
+    let supported: &'static [SyntaxEdition] = SyntaxEdition::ALL;
+    assert_eq!(supported.first(), Some(&SyntaxEdition::OLDEST));
+    assert_eq!(supported.last(), Some(&SyntaxEdition::LATEST));
+    assert_eq!(SyntaxEdition::default(), SyntaxEdition::LATEST);
+    assert_eq!(ParseOptions::default(), options(SyntaxEdition::LATEST));
+
     let source = "(@m a\n b)";
-    let legacy = parse(source);
-    let explicit = parse_with_options(source, ParseOptions::default());
-    assert_eq!(fingerprint(&legacy.cst), fingerprint(&explicit.cst));
-    assert_eq!(legacy.diagnostics, explicit.diagnostics);
+    let default = parse(source);
+    let explicit = parse_with_options(source, options(SyntaxEdition::LATEST));
+    assert_eq!(fingerprint(&default.cst), fingerprint(&explicit.cst));
+    assert_eq!(default.diagnostics, explicit.diagnostics);
 }
 
 #[test]
 fn reparsing_keeps_the_edition_and_rejects_edition_changes() {
-    for edition in SyntaxEdition::ALL {
+    for &edition in SyntaxEdition::ALL {
         let opts = options(edition);
         let old = "abc = 1\nx = 2\ny = 3\n";
         let new = "abd = 1\nx = 2\ny = 3\n";

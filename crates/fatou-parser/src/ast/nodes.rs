@@ -120,12 +120,12 @@ ast_node!(MacroName, SyntaxKind::MACRO_NAME);
 /// The expression sum: any node that can appear in value position, cast to a
 /// dedicated variant when one exists and to [`Expr::Other`] otherwise.
 ///
-/// `Other` keeps the sum *total* over expression kinds — the Julia grammar is a
-/// growing skeleton, so a kind that has no wrapper yet (e.g. `RANGE_EXPR`,
-/// `COMPARISON_EXPR`) still round-trips through `Expr` instead of being silently
-/// dropped from an operand accessor. Match `Other`'s [`SyntaxNode`] (or its
-/// [`kind`](SyntaxNode::kind)) for those.
+/// `Other` keeps expressions without a dedicated wrapper available through
+/// operand accessors. A kind returned as `Other` today can gain a typed variant
+/// in a later release. Use [`Expr::syntax`] to inspect the underlying node in a
+/// catch-all match arm.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Expr {
     Literal(Literal),
     StringLiteral(StringLiteral),

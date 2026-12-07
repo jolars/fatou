@@ -20,6 +20,7 @@ macro_rules! define_syntax_kind {
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
 #[repr(u16)]
+#[non_exhaustive]
 pub enum SyntaxKind {
     // --- Nodes ---
     ROOT,
