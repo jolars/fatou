@@ -1,5 +1,10 @@
 //! The Julia syntax-kind set and the `rowan` [`Language`] binding.
 //!
+//! Parser releases can add kinds and change how nodes and tokens are grouped
+//! while preserving every source byte. Raw `rowan::SyntaxKind` numbers are
+//! specific to the `fatou-parser` version that produced them. Use named kinds
+//! and [typed AST accessors](crate::ast) to navigate the tree.
+//!
 //! [`SyntaxKind`] holds both token kinds and node kinds in a single
 //! `#[repr(u16)]` enum (rust-analyzer style). The variants are contiguous and
 //! `ERROR` is the last one, so [`JuliaLanguage::kind_from_raw`] recovers a kind

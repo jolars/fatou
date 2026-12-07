@@ -50,10 +50,15 @@ decoded without evaluating Julia, with byte ranges mapped in both directions
 between the decoded value and source; interpolated and custom payloads remain
 opaque.
 
+The CST preserves every source byte as parser releases add kinds or change node
+nesting. Raw Rowan kind numbers are specific to the `fatou-parser` version that
+produced them.
+
 `parser::to_juliasyntax_sexpr` follows the pinned JuliaSyntax 2 encoding at
 syntax version 1.15. Explicit macro names use `macro_name` nodes, modules carry
 `v"1.15.0"` metadata, and compound assignment values use `op=` or `.op=` heads.
-This diagnostic projection does not select a project's Julia syntax edition.
+This diagnostic output can change between `fatou-parser` releases, even when you
+select an explicit Julia syntax edition.
 
 Decoded documentation can be parsed as Julia Markdown without invoking Julia:
 

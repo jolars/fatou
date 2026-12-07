@@ -3,7 +3,7 @@
 /// JuliaSyntax's `(error-t)`/`(error)` error shapes without dedicated CST nodes;
 /// the remaining kinds document the recovery taxonomy and feed the side-channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DiagnosticKind {
+pub(super) enum DiagnosticKind {
     // --- zero-width markers: no CST node; the projector splices `(error-t)` at a
     // recorded byte point (or count, for the multiplicity cases) ---
     /// A block form truncated before its `end` (`if c\n x`). Anchored at the
@@ -225,7 +225,7 @@ pub enum DiagnosticKind {
 /// How many ordered diagnostic streams a [`parse`](crate::parser::parse)
 /// emits: the drive-loop/`parse_stmt` stream, then one per post-build flag
 /// pass. See [`DiagnosticKind::stream`].
-pub(crate) const DIAGNOSTIC_STREAMS: usize = 7;
+pub(super) const DIAGNOSTIC_STREAMS: usize = 7;
 
 impl DiagnosticKind {
     /// Which of [`parse`](crate::parser::parse)'s ordered diagnostic streams
@@ -238,7 +238,7 @@ impl DiagnosticKind {
     /// silently mis-orders the spliced vector. The match is deliberately
     /// exhaustive: adding a variant must be a compile error here, not a bug the
     /// oracle happens to catch.
-    pub(crate) fn stream(self) -> usize {
+    pub(super) fn stream(self) -> usize {
         use DiagnosticKind::*;
         match self {
             // The five post-build flag passes, in `core::parse` order.
@@ -305,17 +305,27 @@ impl DiagnosticKind {
     }
 }
 
-/// A parse-time diagnostic: a classified message anchored to a byte range in the
-/// source.
+/// A parse-time message anchored to a half-open UTF-8 byte range in the source.
+/// Recovery categories are internal to the parser.
+///
+/// ```compile_fail
+/// use fatou_parser::parser::parse;
+///
+/// let parsed = parse("if true\n");
+/// let _ = parsed.diagnostics[0].kind;
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseDiagnostic {
-    pub kind: DiagnosticKind,
+    pub(super) kind: DiagnosticKind,
+    /// The human-readable diagnostic message.
     pub message: String,
+    /// The inclusive start byte offset.
     pub start: usize,
+    /// The exclusive end byte offset.
     pub end: usize,
 }
 
-pub(crate) fn push_diagnostic(
+pub(super) fn push_diagnostic(
     diagnostics: &mut Vec<ParseDiagnostic>,
     kind: DiagnosticKind,
     message: &str,

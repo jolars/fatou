@@ -49,6 +49,9 @@ thread_local! {
 /// [`normalize_sexpr`] when comparing against captured Julia output to ignore
 /// pretty-print whitespace differences.
 ///
+/// This diagnostic output is version-specific and can change between
+/// `fatou-parser` releases, even for the same Julia syntax edition.
+///
 /// Encodings follow the committed JuliaSyntax 2 oracle at syntax version 1.15.
 /// Explicit macro sigils become `macro_name` nodes, and operator values retain
 /// their structural heads.
@@ -59,7 +62,8 @@ pub fn to_juliasyntax_sexpr(tree: &SyntaxNode, diags: &[ParseDiagnostic]) -> Str
     project(tree)
 }
 
-/// Render the tree using the current JuliaSyntax encoding.
+/// Render the tree using the same version-specific encoding as
+/// [`to_juliasyntax_sexpr`].
 /// Grammar options apply when parsing. The projection reads the resulting tree
 /// and diagnostics.
 pub fn to_juliasyntax_sexpr_with_options(
