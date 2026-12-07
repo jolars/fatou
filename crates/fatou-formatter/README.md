@@ -54,8 +54,8 @@ independently of the `fatou` CLI.
 ### Syntax editions
 
 Build options from `FormatOptions::default()` using `with_style` and
-`with_parse_options`. Pass `ParseOptions::new(edition)` from `fatou-parser`
-to select a Julia syntax edition for `format_with_options`,
+`with_parse_options`. Pass `ParseOptions::new(edition)` from `fatou-parser` to
+select a Julia syntax edition for `format_with_options`,
 `format_verified_with_options`, or `format_range_with_options`. The default
-tracks the latest supported edition.
-`verify_format_with_options` compares both texts under the same edition.
+tracks the latest supported edition. `verify_format_with_options` compares both
+texts under the same edition.
