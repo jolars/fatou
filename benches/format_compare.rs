@@ -29,7 +29,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use fatou::file_discovery::{ExcludeFilter, collect_julia_files};
-use fatou::formatter::{FormatStyle, check_paths, format};
+use fatou::formatter::{FormatStyle, check_paths};
+use fatou_formatter::format;
 use serde_json::{Value, json};
 
 fn env_usize(key: &str, default: usize) -> usize {
