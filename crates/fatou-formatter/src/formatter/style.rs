@@ -17,6 +17,26 @@ pub struct FormatStyle {
     pub line_ending: LineEnding,
 }
 
+impl FormatStyle {
+    /// Set the target line width.
+    pub const fn with_line_width(mut self, line_width: u32) -> Self {
+        self.line_width = line_width;
+        self
+    }
+
+    /// Set the number of spaces per indentation level.
+    pub const fn with_indent_width(mut self, indent_width: u32) -> Self {
+        self.indent_width = indent_width;
+        self
+    }
+
+    /// Set the line ending to emit.
+    pub const fn with_line_ending(mut self, line_ending: LineEnding) -> Self {
+        self.line_ending = line_ending;
+        self
+    }
+}
+
 impl Default for FormatStyle {
     fn default() -> Self {
         FormatStyle {

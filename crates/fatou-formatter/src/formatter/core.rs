@@ -90,6 +90,20 @@ pub struct FormatOptions {
     pub parse_options: ParseOptions,
 }
 
+impl FormatOptions {
+    /// Set the formatting style.
+    pub const fn with_style(mut self, style: FormatStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// Set the parsing options, including the syntax edition.
+    pub const fn with_parse_options(mut self, parse_options: ParseOptions) -> Self {
+        self.parse_options = parse_options;
+        self
+    }
+}
+
 /// Format `input` with the default style.
 pub fn format(input: &str) -> Result<String, FormatError> {
     format_with_style(input, FormatStyle::default())

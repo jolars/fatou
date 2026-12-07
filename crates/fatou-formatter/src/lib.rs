@@ -47,3 +47,11 @@ pub use formatter::{
     format_with_style, print_document,
 };
 pub use verify::VerificationError;
+
+/// Integration for Fatou's language server and browser bindings. These
+/// functions may change without notice.
+#[doc(hidden)]
+pub mod internal {
+    pub use crate::formatter::core::{format_node, format_range as format_node_range};
+    pub use crate::verify::verify_format_from_parse;
+}
