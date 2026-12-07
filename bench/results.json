@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "meta": {
-    "host": "terra",
+    "host": "cirrus7",
     "os": "Linux x86_64",
-    "cpu": "AMD Ryzen 9 7900 12-Core Processor",
+    "cpu": "AMD Ryzen 7 8700G w/ Radeon 780M Graphics",
     "iterations_single": 50,
     "iterations_project": 20,
     "iterations_cold": 5,
@@ -23,8 +23,8 @@
       }
     ],
     "versions": {
-      "fatou": "0.27.0",
-      "julia": "1.13.0",
+      "fatou": "0.28.0",
+      "julia": "1.13.3",
       "runic": "1.9.0",
       "juliaformatter": "2.12.6"
     }
@@ -44,25 +44,25 @@
         "fatou": {
           "files_ok": 1,
           "total_bytes": 41937,
-          "median_total_ns": 3514148,
-          "min_total_ns": 3392708,
-          "throughput_mbps": 11.934,
+          "median_total_ns": 3668033,
+          "min_total_ns": 3555842,
+          "throughput_mbps": 11.433,
           "skipped": []
         },
         "runic": {
           "files_ok": 1,
           "total_bytes": 41937,
-          "median_total_ns": 17836040,
-          "min_total_ns": 17545240,
-          "throughput_mbps": 2.351,
+          "median_total_ns": 17550097,
+          "min_total_ns": 17334415,
+          "throughput_mbps": 2.39,
           "skipped": []
         },
         "juliaformatter": {
           "files_ok": 1,
           "total_bytes": 41937,
-          "median_total_ns": 7731816,
-          "min_total_ns": 7406481,
-          "throughput_mbps": 5.424,
+          "median_total_ns": 7649931,
+          "min_total_ns": 7596559,
+          "throughput_mbps": 5.482,
           "skipped": []
         }
       }
@@ -74,25 +74,25 @@
         "fatou": {
           "files_ok": 1,
           "total_bytes": 24442,
-          "median_total_ns": 1632859,
-          "min_total_ns": 1494086,
-          "throughput_mbps": 14.969,
+          "median_total_ns": 1646620,
+          "min_total_ns": 1499118,
+          "throughput_mbps": 14.844,
           "skipped": []
         },
         "runic": {
           "files_ok": 1,
           "total_bytes": 24442,
-          "median_total_ns": 13091044,
-          "min_total_ns": 12342208,
-          "throughput_mbps": 1.867,
+          "median_total_ns": 12702260,
+          "min_total_ns": 12269665,
+          "throughput_mbps": 1.924,
           "skipped": []
         },
         "juliaformatter": {
           "files_ok": 1,
           "total_bytes": 24442,
-          "median_total_ns": 4507096,
-          "min_total_ns": 4227196,
-          "throughput_mbps": 5.423,
+          "median_total_ns": 4211810,
+          "min_total_ns": 3971247,
+          "throughput_mbps": 5.803,
           "skipped": []
         }
       }
@@ -104,25 +104,25 @@
         "fatou": {
           "files_ok": 1,
           "total_bytes": 100388,
-          "median_total_ns": 6704733,
-          "min_total_ns": 6158680,
-          "throughput_mbps": 14.973,
+          "median_total_ns": 6007051,
+          "min_total_ns": 5917420,
+          "throughput_mbps": 16.712,
           "skipped": []
         },
         "runic": {
           "files_ok": 1,
           "total_bytes": 100388,
-          "median_total_ns": 33106107,
-          "min_total_ns": 31178600,
-          "throughput_mbps": 3.032,
+          "median_total_ns": 31390541,
+          "min_total_ns": 29244236,
+          "throughput_mbps": 3.198,
           "skipped": []
         },
         "juliaformatter": {
           "files_ok": 1,
           "total_bytes": 100388,
-          "median_total_ns": 13953105,
-          "min_total_ns": 12930380,
-          "throughput_mbps": 7.195,
+          "median_total_ns": 13303858,
+          "min_total_ns": 13212096,
+          "throughput_mbps": 7.546,
           "skipped": []
         }
       }
@@ -134,17 +134,17 @@
         "fatou": {
           "files_ok": 15,
           "total_bytes": 332783,
-          "median_total_ns": 16955966,
-          "min_total_ns": 12998970,
-          "throughput_mbps": 19.626,
+          "median_total_ns": 11692249,
+          "min_total_ns": 10773127,
+          "throughput_mbps": 28.462,
           "skipped": []
         },
         "juliaformatter": {
           "files_ok": 15,
           "total_bytes": 332783,
-          "median_total_ns": 26498247,
-          "min_total_ns": 23642665,
-          "throughput_mbps": 12.559,
+          "median_total_ns": 25246269,
+          "min_total_ns": 22940281,
+          "throughput_mbps": 13.181,
           "skipped": []
         }
       }
@@ -156,17 +156,17 @@
         "fatou": {
           "files_ok": 36,
           "total_bytes": 870581,
-          "median_total_ns": 10299013,
-          "min_total_ns": 9220242,
-          "throughput_mbps": 84.531,
+          "median_total_ns": 12951943,
+          "min_total_ns": 11601647,
+          "throughput_mbps": 67.216,
           "skipped": []
         },
         "juliaformatter": {
           "files_ok": 36,
           "total_bytes": 870581,
-          "median_total_ns": 49273530,
-          "min_total_ns": 40641141,
-          "throughput_mbps": 17.668,
+          "median_total_ns": 36251718,
+          "min_total_ns": 33345223,
+          "throughput_mbps": 24.015,
           "skipped": []
         }
       }
@@ -178,29 +178,29 @@
         "fatou": {
           "files_ok": 1,
           "total_bytes": 41937,
-          "median_total_ns": 6907177,
-          "min_total_ns": 6757683,
-          "throughput_mbps": 6.072,
+          "median_total_ns": 6609428,
+          "min_total_ns": 6365326,
+          "throughput_mbps": 6.345,
           "skipped": [],
-          "median_peak_rss_kib": 9100
+          "median_peak_rss_kib": 8532
         },
         "runic": {
           "files_ok": 1,
           "total_bytes": 41937,
-          "median_total_ns": 203889385,
-          "min_total_ns": 196596139,
-          "throughput_mbps": 0.206,
+          "median_total_ns": 165383462,
+          "min_total_ns": 164135807,
+          "throughput_mbps": 0.254,
           "skipped": [],
-          "median_peak_rss_kib": 266440
+          "median_peak_rss_kib": 267056
         },
         "juliaformatter": {
           "files_ok": 1,
           "total_bytes": 41937,
-          "median_total_ns": 294607585,
-          "min_total_ns": 281335058,
-          "throughput_mbps": 0.142,
+          "median_total_ns": 267894269,
+          "min_total_ns": 267036461,
+          "throughput_mbps": 0.157,
           "skipped": [],
-          "median_peak_rss_kib": 305912
+          "median_peak_rss_kib": 308016
         }
       }
     }

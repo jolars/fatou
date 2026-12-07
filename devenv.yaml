@@ -8,7 +8,7 @@ inputs:
     url: github:cachix/devenv-nixpkgs/rolling
   # Fallback for platforms without an archive in julia-oracle.lock.json.
   nixpkgs-julia:
-    url: github:NixOS/nixpkgs/759db4b3e05ea6290cb614f1766d119183d68134
+    url: github:NixOS/nixpkgs/ac58ae9f0a445e3a2fc2bf7581df73352eecd2ae
     flake: false
   panache:
     url: github:jolars/panache

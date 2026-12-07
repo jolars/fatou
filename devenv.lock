@@ -94,17 +94,17 @@
     "nixpkgs-julia": {
       "flake": false,
       "locked": {
-        "lastModified": 1789369337,
-        "narHash": "sha256-if+oR4h84w33sI0xeUGUYh4s5dzcwHYhT9E/OFaz778=",
+        "lastModified": 1793005062,
+        "narHash": "sha256-jDPsO/e+1XupzjRhd1108LosQ76hDnBvmAW7zNz6dLc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "759db4b3e05ea6290cb614f1766d119183d68134",
+        "rev": "ac58ae9f0a445e3a2fc2bf7581df73352eecd2ae",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "759db4b3e05ea6290cb614f1766d119183d68134",
+        "rev": "ac58ae9f0a445e3a2fc2bf7581df73352eecd2ae",
         "type": "github"
       }
     },

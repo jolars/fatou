@@ -1,13 +1,12 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "meta": {
-    "host": "terra",
+    "host": "cirrus7",
     "os": "Linux x86_64",
-    "cpu": "AMD Ryzen 9 7900 12-Core Processor",
-    "memory_gb": 61,
+    "cpu": "AMD Ryzen 7 8700G w/ Radeon 780M Graphics",
+    "memory_gb": 30,
     "settle_timeout": 300,
     "quiet_seconds": 5,
-    "cli_runs": 5,
     "lsp_latency_runs": 20,
     "lsp_latency_warmups": 2,
     "lsp_latency_files": 3,
@@ -27,20 +26,3152 @@
     ],
     "servers": {
       "languageserver": {
-        "version": "5.0.0",
-        "project": "/home/jola/projects/fatou/bench/lsenv/languageserver"
+        "version": "6.0.1",
+        "manifest_sha256": "3f59f25768eef9f4e9c4124b51d907ddcc79ca4f0a6b4ba446242cbd335f7a03"
       },
       "jetls": {
         "repo": "https://github.com/aviatesk/JETLS.jl",
-        "commit": "7e01ca58",
-        "date": "2026-08-08",
-        "project": "/home/jola/projects/fatou/bench/lsenv/jetls"
+        "commit": "8215fb5c00891660a4b12e8b5c43694d7cbc1311",
+        "date": "2026-12-03",
+        "manifest_sha256": "fa6c61b54036a8760c0e586ec7c0a66b51c55e16876a9a122e1e518ddeb5606d"
       }
     },
+    "fatou_commit": "99074157867261d7c0a25fe4c5b2918395042996",
     "versions": {
-      "fatou": "0.18.0",
-      "julia": "1.12.6"
-    }
+      "fatou": "0.28.0",
+      "julia": "1.13.3"
+    },
+    "workspace_manifest_sha256": "ad936d55290baee88fe5496fcb89c32429327d44110fdacb3a157b202bd04660"
+  },
+  "session_order": [
+    ["fatou", "languageserver", "jetls"],
+    ["languageserver", "jetls", "fatou"],
+    ["jetls", "fatou", "languageserver"],
+    ["fatou", "languageserver", "jetls"],
+    ["languageserver", "jetls", "fatou"],
+    ["jetls", "fatou", "languageserver"]
+  ],
+  "sessions": {
+    "fatou": [
+      {
+        "server": "fatou",
+        "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 55.4,
+            "pss_mb": 54.2,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 62.8,
+            "pss_mb": 61.6,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 102.6,
+            "pss_mb": 101.4
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 0.0029383929795585573,
+        "server_info": null,
+        "pull_diagnostics": true,
+        "baseline_seconds": 4.52,
+        "workspace_ready_seconds": 0.157,
+        "diagnostic_requests": 5,
+        "diagnostic_files": 5,
+        "settled_seconds": 9.09,
+        "documents_ready_seconds": 0.06,
+        "diagnostics_published": 2,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 0.951,
+            "p95_ms": 1.499,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 54,
+            "result_count_median": 70.0,
+            "result_count_max": 123,
+            "payload_bytes_median": 24768
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.063,
+            "p95_ms": 0.178,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 162
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.128,
+            "p95_ms": 0.309,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 874
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.318,
+            "p95_ms": 0.426,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 4.189,
+            "p95_ms": 5.056,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 17207
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 7.961704,
+            "p95_ms": 9.655038,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1.5091269999999999,
+            "p95_ms": 1.80708,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 12.138001,
+            "p95_ms": 12.796482,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 63
+      },
+      {
+        "server": "fatou",
+        "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 55.3,
+            "pss_mb": 54.1,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 62.7,
+            "pss_mb": 61.5,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 101.3,
+            "pss_mb": 100.2
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 0.0034920769976451993,
+        "server_info": null,
+        "pull_diagnostics": true,
+        "baseline_seconds": 4.52,
+        "workspace_ready_seconds": 0.158,
+        "diagnostic_requests": 5,
+        "diagnostic_files": 5,
+        "settled_seconds": 9.09,
+        "documents_ready_seconds": 0.065,
+        "diagnostics_published": 2,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 0.782,
+            "p95_ms": 1.736,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 54,
+            "result_count_median": 70.0,
+            "result_count_max": 123,
+            "payload_bytes_median": 24768
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.058,
+            "p95_ms": 0.133,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 162
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.084,
+            "p95_ms": 0.255,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 874
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.273,
+            "p95_ms": 0.364,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 4.073,
+            "p95_ms": 4.98,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 17207
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 8.25639,
+            "p95_ms": 10.665376,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1.400415,
+            "p95_ms": 1.692649,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 11.677866999999999,
+            "p95_ms": 15.417158,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 63
+      },
+      {
+        "server": "fatou",
+        "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 53.9,
+            "pss_mb": 52.7,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 61.3,
+            "pss_mb": 60.0,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 110.6,
+            "pss_mb": 109.4
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 0.003419357002712786,
+        "server_info": null,
+        "pull_diagnostics": true,
+        "baseline_seconds": 4.51,
+        "workspace_ready_seconds": 0.158,
+        "diagnostic_requests": 5,
+        "diagnostic_files": 5,
+        "settled_seconds": 9.08,
+        "documents_ready_seconds": 0.062,
+        "diagnostics_published": 2,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 0.925,
+            "p95_ms": 1.475,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 54,
+            "result_count_median": 70.0,
+            "result_count_max": 123,
+            "payload_bytes_median": 24768
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.085,
+            "p95_ms": 0.193,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 162
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.115,
+            "p95_ms": 0.23,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 874
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.383,
+            "p95_ms": 0.519,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 4.324,
+            "p95_ms": 5.297,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 17207
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 8.74656,
+            "p95_ms": 10.680395,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1.659348,
+            "p95_ms": 1.989532,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 12.01023,
+            "p95_ms": 15.813341,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 64
+      },
+      {
+        "server": "fatou",
+        "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 55.4,
+            "pss_mb": 54.1,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 62.7,
+            "pss_mb": 61.5,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 111.3,
+            "pss_mb": 110.1
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 0.004045423003844917,
+        "server_info": null,
+        "pull_diagnostics": true,
+        "baseline_seconds": 4.52,
+        "workspace_ready_seconds": 0.158,
+        "diagnostic_requests": 5,
+        "diagnostic_files": 5,
+        "settled_seconds": 9.09,
+        "documents_ready_seconds": 0.058,
+        "diagnostics_published": 2,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 1.029,
+            "p95_ms": 1.688,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 54,
+            "result_count_median": 70.0,
+            "result_count_max": 123,
+            "payload_bytes_median": 24768
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.089,
+            "p95_ms": 0.183,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 162
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.107,
+            "p95_ms": 0.292,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 874
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.367,
+            "p95_ms": 0.462,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 4.428,
+            "p95_ms": 5.213,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 17207
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 7.9662109999999995,
+            "p95_ms": 9.624744,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1.5960320000000001,
+            "p95_ms": 1.801619,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 11.8558685,
+            "p95_ms": 12.492665,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 63
+      },
+      {
+        "server": "fatou",
+        "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 55.1,
+            "pss_mb": 53.9,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 62.5,
+            "pss_mb": 61.3,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 104.6,
+            "pss_mb": 103.5
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 0.004237505025230348,
+        "server_info": null,
+        "pull_diagnostics": true,
+        "baseline_seconds": 4.52,
+        "workspace_ready_seconds": 0.158,
+        "diagnostic_requests": 5,
+        "diagnostic_files": 5,
+        "settled_seconds": 9.09,
+        "documents_ready_seconds": 0.061,
+        "diagnostics_published": 2,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 0.973,
+            "p95_ms": 1.605,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 54,
+            "result_count_median": 70.0,
+            "result_count_max": 123,
+            "payload_bytes_median": 24768
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.078,
+            "p95_ms": 0.177,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 162
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.104,
+            "p95_ms": 0.343,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 874
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.298,
+            "p95_ms": 0.378,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 4.5,
+            "p95_ms": 5.19,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 17207
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 7.6994775,
+            "p95_ms": 8.804395,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1.184112,
+            "p95_ms": 1.719998,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 11.491433,
+            "p95_ms": 12.978589,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 63
+      },
+      {
+        "server": "fatou",
+        "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 55.7,
+            "pss_mb": 54.5,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 62.9,
+            "pss_mb": 61.7,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 102.9,
+            "pss_mb": 101.7
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 0.0034738079993985593,
+        "server_info": null,
+        "pull_diagnostics": true,
+        "baseline_seconds": 4.52,
+        "workspace_ready_seconds": 0.158,
+        "diagnostic_requests": 5,
+        "diagnostic_files": 5,
+        "settled_seconds": 9.09,
+        "documents_ready_seconds": 0.059,
+        "diagnostics_published": 2,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 1.112,
+            "p95_ms": 1.564,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 54,
+            "result_count_median": 70.0,
+            "result_count_max": 123,
+            "payload_bytes_median": 24768
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.057,
+            "p95_ms": 0.153,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 162
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.136,
+            "p95_ms": 0.363,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 874
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.336,
+            "p95_ms": 0.399,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 4.267,
+            "p95_ms": 5.344,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 17207
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 8.301278499999999,
+            "p95_ms": 13.11737,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1.552551,
+            "p95_ms": 1.717428,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 11.882867000000001,
+            "p95_ms": 12.842947,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 63
+      }
+    ],
+    "languageserver": [
+      {
+        "server": "languageserver",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+          "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+          "/home/dev/projects/fatou/bench/corpus/DataFrames"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 1693.2,
+            "pss_mb": 1519.8,
+            "processes": 2
+          },
+          "settled": {
+            "rss_mb": 1319.8,
+            "pss_mb": 1318.5,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2366.8,
+            "pss_mb": 2078.0
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 3.2716077979421243,
+        "server_info": null,
+        "pull_diagnostics": false,
+        "baseline_seconds": 17.81,
+        "workspace_ready_seconds": 12.896,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 28.99,
+        "documents_ready_seconds": 6.278,
+        "diagnostics_published": 73,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 5.592,
+            "p95_ms": 7.41,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 372,
+            "result_count_median": 519.0,
+            "result_count_max": 626,
+            "payload_bytes_median": 120004
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.155,
+            "p95_ms": 0.27,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1167
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.554,
+            "p95_ms": 0.758,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 879
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 73.157,
+            "p95_ms": 97.521,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 23917
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 65.928,
+            "p95_ms": 88.543,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 18383
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 22.924355,
+            "p95_ms": 44.03567,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 33.418231500000005,
+            "p95_ms": 52.755676,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 17.362073,
+            "p95_ms": 21.124595,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 216
+      },
+      {
+        "server": "languageserver",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+          "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+          "/home/dev/projects/fatou/bench/corpus/DataFrames"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 1300.3,
+            "pss_mb": 1299.0,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1334.4,
+            "pss_mb": 1333.1,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2177.2,
+            "pss_mb": 1991.2
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 3.246046470012516,
+        "server_info": null,
+        "pull_diagnostics": false,
+        "baseline_seconds": 29.28,
+        "workspace_ready_seconds": 24.25,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 35.46,
+        "documents_ready_seconds": 1.223,
+        "diagnostics_published": 73,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 5.643,
+            "p95_ms": 7.351,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 372,
+            "result_count_median": 519.0,
+            "result_count_max": 626,
+            "payload_bytes_median": 120004
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.132,
+            "p95_ms": 0.26,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1167
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.434,
+            "p95_ms": 0.681,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 879
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 72.152,
+            "p95_ms": 99.933,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 23917
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 63.717,
+            "p95_ms": 81.058,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 18383
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 22.672139,
+            "p95_ms": 47.993637,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 33.27221,
+            "p95_ms": 40.847169,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 16.688913,
+            "p95_ms": 21.432425,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 253
+      },
+      {
+        "server": "languageserver",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+          "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+          "/home/dev/projects/fatou/bench/corpus/DataFrames"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 1294.1,
+            "pss_mb": 1292.8,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1315.0,
+            "pss_mb": 1313.7,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2356.5,
+            "pss_mb": 2071.8
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 3.276248589041643,
+        "server_info": null,
+        "pull_diagnostics": false,
+        "baseline_seconds": 29.31,
+        "workspace_ready_seconds": 24.379,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 35.49,
+        "documents_ready_seconds": 1.298,
+        "diagnostics_published": 73,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 5.567,
+            "p95_ms": 7.503,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 372,
+            "result_count_median": 519.0,
+            "result_count_max": 626,
+            "payload_bytes_median": 120004
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.156,
+            "p95_ms": 0.277,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1167
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.526,
+            "p95_ms": 0.756,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 879
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 74.778,
+            "p95_ms": 112.596,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 23917
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 64.391,
+            "p95_ms": 72.903,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 18383
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 22.262946,
+            "p95_ms": 44.243418,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 33.4367415,
+            "p95_ms": 46.16323,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 16.747791,
+            "p95_ms": 31.134196,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 254
+      },
+      {
+        "server": "languageserver",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+          "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+          "/home/dev/projects/fatou/bench/corpus/DataFrames"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 2017.6,
+            "pss_mb": 1831.8,
+            "processes": 2
+          },
+          "settled": {
+            "rss_mb": 1311.3,
+            "pss_mb": 1310.1,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2357.6,
+            "pss_mb": 2072.4
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 3.2860997870448045,
+        "server_info": null,
+        "pull_diagnostics": false,
+        "baseline_seconds": 28.83,
+        "workspace_ready_seconds": 23.878,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 35.12,
+        "documents_ready_seconds": 1.295,
+        "diagnostics_published": 73,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 5.321,
+            "p95_ms": 9.253,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 372,
+            "result_count_median": 519.0,
+            "result_count_max": 626,
+            "payload_bytes_median": 120004
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.158,
+            "p95_ms": 0.325,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1167
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.709,
+            "p95_ms": 0.866,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 879
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 75.594,
+            "p95_ms": 102.101,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 23917
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 65.701,
+            "p95_ms": 78.491,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 18383
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 22.035702999999998,
+            "p95_ms": 29.170764,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 33.540822000000006,
+            "p95_ms": 64.095741,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 16.7088255,
+            "p95_ms": 30.981934,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 250
+      },
+      {
+        "server": "languageserver",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+          "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+          "/home/dev/projects/fatou/bench/corpus/DataFrames"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 1294.5,
+            "pss_mb": 1293.2,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1315.7,
+            "pss_mb": 1314.4,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2363.9,
+            "pss_mb": 2075.1
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 3.272023360012099,
+        "server_info": null,
+        "pull_diagnostics": false,
+        "baseline_seconds": 30.3,
+        "workspace_ready_seconds": 25.351,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 36.49,
+        "documents_ready_seconds": 1.302,
+        "diagnostics_published": 73,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 5.344,
+            "p95_ms": 7.558,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 372,
+            "result_count_median": 519.0,
+            "result_count_max": 626,
+            "payload_bytes_median": 120004
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.155,
+            "p95_ms": 0.324,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1167
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.492,
+            "p95_ms": 0.732,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 879
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 74.197,
+            "p95_ms": 100.661,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 23917
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 63.112,
+            "p95_ms": 81.762,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 18383
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 22.231989,
+            "p95_ms": 41.95067,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 33.318937500000004,
+            "p95_ms": 67.0861,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 16.615738,
+            "p95_ms": 19.58892,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 259
+      },
+      {
+        "server": "languageserver",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+          "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+          "/home/dev/projects/fatou/bench/corpus/DataFrames"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 1707.2,
+            "pss_mb": 1532.5,
+            "processes": 2
+          },
+          "settled": {
+            "rss_mb": 1325.1,
+            "pss_mb": 1323.8,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2359.4,
+            "pss_mb": 2077.7
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 3.260148591012694,
+        "server_info": null,
+        "pull_diagnostics": false,
+        "baseline_seconds": 17.79,
+        "workspace_ready_seconds": 12.878,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 28.98,
+        "documents_ready_seconds": 6.229,
+        "diagnostics_published": 73,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 5.47,
+            "p95_ms": 7.7,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 372,
+            "result_count_median": 519.0,
+            "result_count_max": 626,
+            "payload_bytes_median": 120004
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.159,
+            "p95_ms": 0.28,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1167
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.572,
+            "p95_ms": 0.723,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 5,
+            "result_count_median": 5.0,
+            "result_count_max": 5,
+            "result_files_min": 4,
+            "result_files_median": 4.0,
+            "result_files_max": 4,
+            "payload_bytes_median": 879
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 74.024,
+            "p95_ms": 102.992,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 23917
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 65.113,
+            "p95_ms": 88.203,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 140,
+            "result_count_median": 140.0,
+            "result_count_max": 140,
+            "result_files_min": 16,
+            "result_files_median": 16.0,
+            "result_files_max": 16,
+            "payload_bytes_median": 18383
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 22.6046165,
+            "p95_ms": 35.376737,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 33.7857655,
+            "p95_ms": 56.190899,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 17.395305999999998,
+            "p95_ms": 45.03653,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 217
+      }
+    ],
+    "jetls": [
+      {
+        "server": "jetls",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--history-file=no",
+          "--threads=auto",
+          "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+          "-m",
+          "JETLS",
+          "serve"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 743.6,
+            "pss_mb": 742.4,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1821.0,
+            "pss_mb": 1819.5,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2224.0,
+            "pss_mb": 2222.4
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 2.268359116045758,
+        "server_info": {
+          "name": "JETLS",
+          "version": "2026-12-03"
+        },
+        "pull_diagnostics": false,
+        "baseline_seconds": 8.8,
+        "workspace_ready_seconds": 3.757,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 37.1,
+        "documents_ready_seconds": 23.286,
+        "diagnostics_published": 75,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 1.958,
+            "p95_ms": 12.195,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 342,
+            "result_count_median": 477.0,
+            "result_count_max": 573,
+            "payload_bytes_median": 134063
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.833,
+            "p95_ms": 1.444,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1291
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.341,
+            "p95_ms": 0.563,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 2,
+            "result_count_median": 2.0,
+            "result_count_max": 2,
+            "result_files_min": 1,
+            "result_files_median": 1.0,
+            "result_files_max": 1,
+            "payload_bytes_median": 759
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.652,
+            "p95_ms": 0.807,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 15.692,
+            "p95_ms": 39.53,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 18016
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 24.406829,
+            "p95_ms": 47.901929,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1023.0855865,
+            "p95_ms": 1025.043556,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 1060.9059069999998,
+            "p95_ms": 1067.720117,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 540
+      },
+      {
+        "server": "jetls",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--history-file=no",
+          "--threads=auto",
+          "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+          "-m",
+          "JETLS",
+          "serve"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 737.2,
+            "pss_mb": 735.9,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1930.0,
+            "pss_mb": 1928.5,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2348.9,
+            "pss_mb": 2347.3
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 2.2731154650100507,
+        "server_info": {
+          "name": "JETLS",
+          "version": "2026-12-03"
+        },
+        "pull_diagnostics": false,
+        "baseline_seconds": 8.8,
+        "workspace_ready_seconds": 3.752,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 37.47,
+        "documents_ready_seconds": 23.574,
+        "diagnostics_published": 74,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 2.07,
+            "p95_ms": 2.965,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 342,
+            "result_count_median": 477.0,
+            "result_count_max": 573,
+            "payload_bytes_median": 134063
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.921,
+            "p95_ms": 1.785,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1291
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.41,
+            "p95_ms": 0.504,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 2,
+            "result_count_median": 2.0,
+            "result_count_max": 2,
+            "result_files_min": 1,
+            "result_files_median": 1.0,
+            "result_files_max": 1,
+            "payload_bytes_median": 759
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.607,
+            "p95_ms": 0.791,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 15.704,
+            "p95_ms": 33.569,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 18016
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 24.8224065,
+            "p95_ms": 33.493797,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1022.6045305,
+            "p95_ms": 1025.514057,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 1060.4527655000002,
+            "p95_ms": 1068.977183,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 541
+      },
+      {
+        "server": "jetls",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--history-file=no",
+          "--threads=auto",
+          "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+          "-m",
+          "JETLS",
+          "serve"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 729.8,
+            "pss_mb": 728.6,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1780.3,
+            "pss_mb": 1778.8,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2328.7,
+            "pss_mb": 2327.2
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 2.2520476349745877,
+        "server_info": {
+          "name": "JETLS",
+          "version": "2026-12-03"
+        },
+        "pull_diagnostics": false,
+        "baseline_seconds": 8.78,
+        "workspace_ready_seconds": 3.759,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 37.25,
+        "documents_ready_seconds": 23.425,
+        "diagnostics_published": 75,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 1.846,
+            "p95_ms": 3.243,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 342,
+            "result_count_median": 477.0,
+            "result_count_max": 573,
+            "payload_bytes_median": 134063
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.917,
+            "p95_ms": 1.674,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1291
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.374,
+            "p95_ms": 0.543,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 2,
+            "result_count_median": 2.0,
+            "result_count_max": 2,
+            "result_files_min": 1,
+            "result_files_median": 1.0,
+            "result_files_max": 1,
+            "payload_bytes_median": 759
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.568,
+            "p95_ms": 0.865,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 15.771,
+            "p95_ms": 31.492,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 18016
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 24.751689,
+            "p95_ms": 60.337255,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1021.883662,
+            "p95_ms": 1025.152314,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 1060.0343825,
+            "p95_ms": 1066.410812,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 543
+      },
+      {
+        "server": "jetls",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--history-file=no",
+          "--threads=auto",
+          "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+          "-m",
+          "JETLS",
+          "serve"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 728.4,
+            "pss_mb": 727.2,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1825.6,
+            "pss_mb": 1824.0,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2187.0,
+            "pss_mb": 2185.5
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 2.3362578289816156,
+        "server_info": {
+          "name": "JETLS",
+          "version": "2026-12-03"
+        },
+        "pull_diagnostics": false,
+        "baseline_seconds": 8.86,
+        "workspace_ready_seconds": 3.751,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 33.96,
+        "documents_ready_seconds": 19.911,
+        "diagnostics_published": 74,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 1.862,
+            "p95_ms": 2.555,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 342,
+            "result_count_median": 477.0,
+            "result_count_max": 573,
+            "payload_bytes_median": 134063
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.861,
+            "p95_ms": 1.605,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1291
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.356,
+            "p95_ms": 0.513,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 2,
+            "result_count_median": 2.0,
+            "result_count_max": 2,
+            "result_files_min": 1,
+            "result_files_median": 1.0,
+            "result_files_max": 1,
+            "payload_bytes_median": 759
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.625,
+            "p95_ms": 0.72,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 16.053,
+            "p95_ms": 36.378,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 18016
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 24.749536,
+            "p95_ms": 60.038697,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1022.52265,
+            "p95_ms": 1024.499578,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 1060.6907125,
+            "p95_ms": 1068.582069,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 521
+      },
+      {
+        "server": "jetls",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--history-file=no",
+          "--threads=auto",
+          "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+          "-m",
+          "JETLS",
+          "serve"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 746.5,
+            "pss_mb": 745.2,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1795.7,
+            "pss_mb": 1794.1,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2298.2,
+            "pss_mb": 2296.6
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 2.240308868000284,
+        "server_info": {
+          "name": "JETLS",
+          "version": "2026-12-03"
+        },
+        "pull_diagnostics": false,
+        "baseline_seconds": 8.77,
+        "workspace_ready_seconds": 3.753,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 37.24,
+        "documents_ready_seconds": 23.355,
+        "diagnostics_published": 75,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 2.022,
+            "p95_ms": 3.15,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 342,
+            "result_count_median": 477.0,
+            "result_count_max": 573,
+            "payload_bytes_median": 134063
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.865,
+            "p95_ms": 1.681,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1291
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.368,
+            "p95_ms": 0.584,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 2,
+            "result_count_median": 2.0,
+            "result_count_max": 2,
+            "result_files_min": 1,
+            "result_files_median": 1.0,
+            "result_files_max": 1,
+            "payload_bytes_median": 759
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.638,
+            "p95_ms": 0.73,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 16.753,
+            "p95_ms": 29.995,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 18016
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 25.2296945,
+            "p95_ms": 44.302594,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1022.296191,
+            "p95_ms": 1053.404039,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 1060.622578,
+            "p95_ms": 1069.467771,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 541
+      },
+      {
+        "server": "jetls",
+        "command": [
+          "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+          "--startup-file=no",
+          "--history-file=no",
+          "--threads=auto",
+          "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+          "-m",
+          "JETLS",
+          "serve"
+        ],
+        "milestones": {
+          "baseline": {
+            "rss_mb": 756.2,
+            "pss_mb": 754.9,
+            "processes": 1
+          },
+          "settled": {
+            "rss_mb": 1857.8,
+            "pss_mb": 1856.3,
+            "processes": 1
+          },
+          "peak": {
+            "rss_mb": 2400.0,
+            "pss_mb": 2398.4
+          }
+        },
+        "notes": [],
+        "initialize_status": "ok",
+        "initialize_seconds": 2.0920744159957394,
+        "server_info": {
+          "name": "JETLS",
+          "version": "2026-12-03"
+        },
+        "pull_diagnostics": false,
+        "baseline_seconds": 8.62,
+        "workspace_ready_seconds": 3.59,
+        "diagnostic_requests": 0,
+        "diagnostic_files": 5,
+        "settled_seconds": 36.68,
+        "documents_ready_seconds": 23.136,
+        "diagnostics_published": 75,
+        "request_latencies": [
+          {
+            "key": "document_symbol",
+            "label": "Document symbols",
+            "median_ms": 2.097,
+            "p95_ms": 3.146,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "symbol",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 342,
+            "result_count_median": 477.0,
+            "result_count_max": 573,
+            "payload_bytes_median": 134063
+          },
+          {
+            "key": "hover",
+            "label": "Hover",
+            "median_ms": 0.985,
+            "p95_ms": 1.812,
+            "samples": 60,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 3,
+            "result_unit": "result",
+            "statuses": {
+              "ok": 60
+            },
+            "result_count_min": 1,
+            "result_count_median": 1.0,
+            "result_count_max": 1,
+            "payload_bytes_median": 1291
+          },
+          {
+            "key": "definition",
+            "label": "Go to definition",
+            "median_ms": 0.422,
+            "p95_ms": 0.557,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 2,
+            "result_count_median": 2.0,
+            "result_count_max": 2,
+            "result_files_min": 1,
+            "result_files_median": 1.0,
+            "result_files_max": 1,
+            "payload_bytes_median": 759
+          },
+          {
+            "key": "references",
+            "label": "Find references",
+            "median_ms": 0.577,
+            "p95_ms": 0.661,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "location",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 23812
+          },
+          {
+            "key": "rename",
+            "label": "Rename",
+            "median_ms": 15.992,
+            "p95_ms": 30.652,
+            "samples": 20,
+            "failures": 0,
+            "empty_results": 0,
+            "targets": 1,
+            "result_unit": "edit",
+            "statuses": {
+              "ok": 20
+            },
+            "result_count_min": 135,
+            "result_count_median": 135.0,
+            "result_count_max": 135,
+            "result_files_min": 17,
+            "result_files_median": 17.0,
+            "result_files_max": 17,
+            "payload_bytes_median": 18016
+          },
+          {
+            "key": "edit_completion",
+            "label": "Completion after edit",
+            "median_ms": 25.386556499999998,
+            "p95_ms": 53.907106,
+            "samples": 20,
+            "result_unit": "completion item",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "edit_diagnostic",
+            "label": "Diagnostics after edit",
+            "median_ms": 1020.941611,
+            "p95_ms": 1029.721031,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          },
+          {
+            "key": "repair_diagnostic",
+            "label": "Diagnostics after repair",
+            "median_ms": 1060.6450105,
+            "p95_ms": 1068.794979,
+            "samples": 20,
+            "result_unit": "diagnostic",
+            "statuses": {
+              "ok": 20
+            }
+          }
+        ],
+        "samples": 535
+      }
+    ]
   },
   "session": {
     "project": "DataFrames",
@@ -65,27 +3196,32 @@
   "servers": [
     {
       "key": "fatou",
+      "command": ["/home/dev/projects/fatou/target/release/fatou", "lsp"],
+      "session_count": 6,
       "label": "Fatou",
       "doing": "static analysis, no Julia runtime",
-      "baseline_rss_mb": 79.2,
-      "settled_rss_mb": 84.3,
-      "settled_pss_mb": 82.4,
-      "peak_rss_mb": 93.1,
-      "processes_at_settle": 1,
-      "initialize_seconds": 0.001,
-      "workspace_ready_seconds": 0.152,
-      "documents_ready_seconds": 0.054,
+      "baseline_rss_mb": 55.349999999999994,
+      "settled_rss_mb": 62.7,
+      "settled_pss_mb": 61.5,
+      "peak_rss_mb": 103.75,
+      "processes_at_settle": 1.0,
+      "initialize_seconds": 0.0034829424985218793,
+      "workspace_ready_seconds": 0.158,
+      "documents_ready_seconds": 0.0605,
       "request_latencies": [
         {
           "key": "document_symbol",
           "label": "Document symbols",
-          "median_ms": 1.286,
-          "p95_ms": 1.684,
-          "samples": 60,
+          "median_ms": 0.9862599999999999,
+          "p95_ms": 1.600807,
+          "samples": 360,
           "failures": 0,
           "empty_results": 0,
           "targets": 3,
           "result_unit": "symbol",
+          "statuses": {
+            "ok": 360
+          },
           "result_count_min": 54,
           "result_count_median": 70.0,
           "result_count_max": 123,
@@ -94,13 +3230,16 @@
         {
           "key": "hover",
           "label": "Hover",
-          "median_ms": 0.055,
-          "p95_ms": 0.13,
-          "samples": 60,
+          "median_ms": 0.073956,
+          "p95_ms": 0.181112,
+          "samples": 360,
           "failures": 0,
           "empty_results": 0,
           "targets": 3,
           "result_unit": "result",
+          "statuses": {
+            "ok": 360
+          },
           "result_count_min": 1,
           "result_count_median": 1.0,
           "result_count_max": 1,
@@ -109,13 +3248,185 @@
         {
           "key": "definition",
           "label": "Go to definition",
-          "median_ms": 0.279,
-          "p95_ms": 0.4,
-          "samples": 20,
+          "median_ms": 0.1173765,
+          "p95_ms": 0.311683,
+          "samples": 120,
           "failures": 0,
           "empty_results": 0,
           "targets": 1,
           "result_unit": "location",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 5,
+          "result_count_median": 5.0,
+          "result_count_max": 5,
+          "result_files_min": 4,
+          "result_files_median": 4.0,
+          "result_files_max": 4,
+          "payload_bytes_median": 874
+        },
+        {
+          "key": "references",
+          "label": "Find references",
+          "median_ms": 0.3284985,
+          "p95_ms": 0.471485,
+          "samples": 120,
+          "failures": 0,
+          "empty_results": 0,
+          "targets": 1,
+          "result_unit": "location",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 135,
+          "result_count_median": 135.0,
+          "result_count_max": 135,
+          "result_files_min": 17,
+          "result_files_median": 17.0,
+          "result_files_max": 17,
+          "payload_bytes_median": 23812
+        },
+        {
+          "key": "rename",
+          "label": "Rename",
+          "median_ms": 4.2819065,
+          "p95_ms": 5.343608,
+          "samples": 120,
+          "failures": 0,
+          "empty_results": 0,
+          "targets": 1,
+          "result_unit": "edit",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 135,
+          "result_count_median": 135.0,
+          "result_count_max": 135,
+          "result_files_min": 17,
+          "result_files_median": 17.0,
+          "result_files_max": 17,
+          "payload_bytes_median": 17207
+        },
+        {
+          "key": "edit_completion",
+          "label": "Completion after edit",
+          "median_ms": 8.132448,
+          "p95_ms": 10.665376,
+          "samples": 120,
+          "result_unit": "completion item",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 1614,
+          "result_count_median": 1614.0,
+          "result_count_max": 1614
+        },
+        {
+          "key": "edit_diagnostic",
+          "label": "Diagnostics after edit",
+          "median_ms": 1.518776,
+          "p95_ms": 1.801619,
+          "samples": 120,
+          "result_unit": "diagnostic",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 1,
+          "result_count_median": 1.0,
+          "result_count_max": 1
+        },
+        {
+          "key": "repair_diagnostic",
+          "label": "Diagnostics after repair",
+          "median_ms": 11.878672,
+          "p95_ms": 14.104603,
+          "samples": 120,
+          "result_unit": "diagnostic",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 89,
+          "result_count_median": 89.0,
+          "result_count_max": 89
+        }
+      ],
+      "settled_seconds": 9.09,
+      "diagnostics_published": 2,
+      "diagnostic_requests": 5,
+      "notes": [],
+      "relative_to_fatou": 1.0
+    },
+    {
+      "key": "languageserver",
+      "command": [
+        "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+        "--startup-file=no",
+        "--project=/home/dev/projects/fatou/bench/lsenv/languageserver",
+        "/home/dev/projects/fatou/bench/lsenv/ls_runner.jl",
+        "/home/dev/projects/fatou/bench/corpus/DataFrames"
+      ],
+      "session_count": 6,
+      "label": "LanguageServer.jl",
+      "doing": "Julia runtime plus JuliaWorkspaces analysis",
+      "baseline_rss_mb": 1496.75,
+      "settled_rss_mb": 1317.75,
+      "settled_pss_mb": 1316.45,
+      "peak_rss_mb": 2358.5,
+      "processes_at_settle": 1.0,
+      "initialize_seconds": 3.2718155789771117,
+      "workspace_ready_seconds": 24.064,
+      "documents_ready_seconds": 1.3,
+      "request_latencies": [
+        {
+          "key": "document_symbol",
+          "label": "Document symbols",
+          "median_ms": 5.484954,
+          "p95_ms": 7.699562,
+          "samples": 360,
+          "failures": 0,
+          "empty_results": 0,
+          "targets": 3,
+          "result_unit": "symbol",
+          "statuses": {
+            "ok": 360
+          },
+          "result_count_min": 372,
+          "result_count_median": 519.0,
+          "result_count_max": 626,
+          "payload_bytes_median": 120004
+        },
+        {
+          "key": "hover",
+          "label": "Hover",
+          "median_ms": 0.153307,
+          "p95_ms": 0.298453,
+          "samples": 360,
+          "failures": 0,
+          "empty_results": 0,
+          "targets": 3,
+          "result_unit": "result",
+          "statuses": {
+            "ok": 360
+          },
+          "result_count_min": 1,
+          "result_count_median": 1.0,
+          "result_count_max": 1,
+          "payload_bytes_median": 1167
+        },
+        {
+          "key": "definition",
+          "label": "Go to definition",
+          "median_ms": 0.5098155,
+          "p95_ms": 0.794119,
+          "samples": 120,
+          "failures": 0,
+          "empty_results": 0,
+          "targets": 1,
+          "result_unit": "location",
+          "statuses": {
+            "ok": 120
+          },
           "result_count_min": 5,
           "result_count_median": 5.0,
           "result_count_max": 5,
@@ -127,188 +3438,149 @@
         {
           "key": "references",
           "label": "Find references",
-          "median_ms": 0.542,
-          "p95_ms": 0.684,
-          "samples": 20,
+          "median_ms": 73.5801565,
+          "p95_ms": 110.59341,
+          "samples": 120,
           "failures": 0,
           "empty_results": 0,
           "targets": 1,
           "result_unit": "location",
-          "result_count_min": 135,
-          "result_count_median": 135.0,
-          "result_count_max": 135,
-          "result_files_min": 17,
-          "result_files_median": 17.0,
-          "result_files_max": 17,
-          "payload_bytes_median": 23947
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 140,
+          "result_count_median": 140.0,
+          "result_count_max": 140,
+          "result_files_min": 16,
+          "result_files_median": 16.0,
+          "result_files_max": 16,
+          "payload_bytes_median": 23917
         },
         {
           "key": "rename",
           "label": "Rename",
-          "median_ms": 0.609,
-          "p95_ms": 0.689,
-          "samples": 20,
+          "median_ms": 64.86144999999999,
+          "p95_ms": 82.84768,
+          "samples": 120,
           "failures": 0,
           "empty_results": 0,
           "targets": 1,
           "result_unit": "edit",
-          "result_count_min": 135,
-          "result_count_median": 135.0,
-          "result_count_max": 135,
-          "result_files_min": 17,
-          "result_files_median": 17.0,
-          "result_files_max": 17,
-          "payload_bytes_median": 17224
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 140,
+          "result_count_median": 140.0,
+          "result_count_max": 140,
+          "result_files_min": 16,
+          "result_files_median": 16.0,
+          "result_files_max": 16,
+          "payload_bytes_median": 18383
+        },
+        {
+          "key": "edit_completion",
+          "label": "Completion after edit",
+          "median_ms": 22.3872,
+          "p95_ms": 44.243418,
+          "samples": 120,
+          "result_unit": "completion item",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 4,
+          "result_count_median": 19.0,
+          "result_count_max": 34
+        },
+        {
+          "key": "edit_diagnostic",
+          "label": "Diagnostics after edit",
+          "median_ms": 33.5624785,
+          "p95_ms": 63.560107,
+          "samples": 120,
+          "result_unit": "diagnostic",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 59,
+          "result_count_median": 59.0,
+          "result_count_max": 59
+        },
+        {
+          "key": "repair_diagnostic",
+          "label": "Diagnostics after repair",
+          "median_ms": 16.8361655,
+          "p95_ms": 30.981934,
+          "samples": 120,
+          "result_unit": "diagnostic",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 57,
+          "result_count_median": 57.0,
+          "result_count_max": 57
         }
       ],
-      "settled_seconds": 9.07,
-      "diagnostics_published": 1,
-      "diagnostic_requests": 5,
-      "notes": [],
-      "relative_to_fatou": 1.0
-    },
-    {
-      "key": "languageserver",
-      "label": "LanguageServer.jl",
-      "doing": "Julia runtime plus a SymbolServer pass over the environment",
-      "baseline_rss_mb": 965.0,
-      "settled_rss_mb": 1104.0,
-      "settled_pss_mb": 1101.3,
-      "peak_rss_mb": 1567.4,
-      "processes_at_settle": 1,
-      "initialize_seconds": 4.14,
-      "workspace_ready_seconds": 27.698,
-      "documents_ready_seconds": 3.297,
-      "request_latencies": [
-        {
-          "key": "document_symbol",
-          "label": "Document symbols",
-          "median_ms": 5.416,
-          "p95_ms": 7.962,
-          "samples": 60,
-          "failures": 0,
-          "empty_results": 0,
-          "targets": 3,
-          "result_unit": "symbol",
-          "result_count_min": 372,
-          "result_count_median": 519.0,
-          "result_count_max": 626,
-          "payload_bytes_median": 120004
-        },
-        {
-          "key": "hover",
-          "label": "Hover",
-          "median_ms": 0.086,
-          "p95_ms": 0.353,
-          "samples": 60,
-          "failures": 0,
-          "empty_results": 0,
-          "targets": 3,
-          "result_unit": "result",
-          "result_count_min": 1,
-          "result_count_median": 1.0,
-          "result_count_max": 1,
-          "payload_bytes_median": 709
-        },
-        {
-          "key": "definition",
-          "label": "Go to definition",
-          "median_ms": 1.303,
-          "p95_ms": 1.379,
-          "samples": 20,
-          "failures": 0,
-          "empty_results": 0,
-          "targets": 1,
-          "result_unit": "location",
-          "result_count_min": 5,
-          "result_count_median": 5.0,
-          "result_count_max": 5,
-          "result_files_min": 4,
-          "result_files_median": 4.0,
-          "result_files_max": 4,
-          "payload_bytes_median": 884
-        },
-        {
-          "key": "references",
-          "label": "Find references",
-          "median_ms": 54.304,
-          "p95_ms": 84.146,
-          "samples": 20,
-          "failures": 0,
-          "empty_results": 0,
-          "targets": 1,
-          "result_unit": "location",
-          "result_count_min": 135,
-          "result_count_median": 135.0,
-          "result_count_max": 135,
-          "result_files_min": 17,
-          "result_files_median": 17.0,
-          "result_files_max": 17,
-          "payload_bytes_median": 23947
-        },
-        {
-          "key": "rename",
-          "label": "Rename",
-          "median_ms": 54.571,
-          "p95_ms": 59.513,
-          "samples": 20,
-          "failures": 0,
-          "empty_results": 0,
-          "targets": 1,
-          "result_unit": "edit",
-          "result_count_min": 135,
-          "result_count_median": 135.0,
-          "result_count_max": 135,
-          "result_files_min": 17,
-          "result_files_median": 17.0,
-          "result_files_max": 17,
-          "payload_bytes_median": 17997
-        }
-      ],
-      "settled_seconds": 40.89,
-      "diagnostics_published": 178,
+      "settled_seconds": 28.99,
+      "diagnostics_published": 73,
       "diagnostic_requests": 0,
       "notes": [],
-      "relative_to_fatou": 13.1
+      "relative_to_fatou": 21.0
     },
     {
       "key": "jetls",
+      "command": [
+        "/nix/store/ws43b96vm6px401whjxjr5lxxdn7a2gg-julia-bin-1.13.3/bin/julia",
+        "--startup-file=no",
+        "--history-file=no",
+        "--threads=auto",
+        "--project=/home/dev/projects/fatou/bench/lsenv/jetls",
+        "-m",
+        "JETLS",
+        "serve"
+      ],
+      "session_count": 6,
       "label": "JETLS",
       "doing": "Julia runtime plus type inference through JET",
-      "baseline_rss_mb": 792.5,
-      "settled_rss_mb": 1997.9,
-      "settled_pss_mb": 1995.2,
-      "peak_rss_mb": 2110.9,
-      "processes_at_settle": 1,
-      "initialize_seconds": 5.884,
-      "workspace_ready_seconds": 9.881,
-      "documents_ready_seconds": 13.537,
+      "baseline_rss_mb": 740.4000000000001,
+      "settled_rss_mb": 1823.3,
+      "settled_pss_mb": 1821.75,
+      "peak_rss_mb": 2313.45,
+      "processes_at_settle": 1.0,
+      "initialize_seconds": 2.260203375510173,
+      "workspace_ready_seconds": 3.7525,
+      "documents_ready_seconds": 23.320500000000003,
       "request_latencies": [
         {
           "key": "document_symbol",
           "label": "Document symbols",
-          "median_ms": 2.085,
-          "p95_ms": 5.838,
-          "samples": 60,
+          "median_ms": 1.9676165,
+          "p95_ms": 3.220705,
+          "samples": 360,
           "failures": 0,
           "empty_results": 0,
           "targets": 3,
           "result_unit": "symbol",
-          "result_count_min": 348,
+          "statuses": {
+            "ok": 360
+          },
+          "result_count_min": 342,
           "result_count_median": 477.0,
-          "result_count_max": 578,
+          "result_count_max": 573,
           "payload_bytes_median": 134063
         },
         {
           "key": "hover",
           "label": "Hover",
-          "median_ms": 1.277,
-          "p95_ms": 4.232,
-          "samples": 60,
+          "median_ms": 0.9005799999999999,
+          "p95_ms": 1.702078,
+          "samples": 360,
           "failures": 0,
           "empty_results": 0,
           "targets": 3,
           "result_unit": "result",
+          "statuses": {
+            "ok": 360
+          },
           "result_count_min": 1,
           "result_count_median": 1.0,
           "result_count_max": 1,
@@ -317,133 +3589,114 @@
         {
           "key": "definition",
           "label": "Go to definition",
-          "median_ms": 0.62,
-          "p95_ms": 0.871,
-          "samples": 20,
+          "median_ms": 0.38375899999999996,
+          "p95_ms": 0.562756,
+          "samples": 120,
           "failures": 0,
           "empty_results": 0,
           "targets": 1,
           "result_unit": "location",
+          "statuses": {
+            "ok": 120
+          },
           "result_count_min": 2,
           "result_count_median": 2.0,
           "result_count_max": 2,
           "result_files_min": 1,
           "result_files_median": 1.0,
           "result_files_max": 1,
-          "payload_bytes_median": 761
+          "payload_bytes_median": 759
         },
         {
           "key": "references",
           "label": "Find references",
-          "median_ms": 1.067,
-          "p95_ms": 4.385,
-          "samples": 20,
+          "median_ms": 0.6143765,
+          "p95_ms": 0.833239,
+          "samples": 120,
           "failures": 0,
           "empty_results": 0,
           "targets": 1,
           "result_unit": "location",
+          "statuses": {
+            "ok": 120
+          },
           "result_count_min": 135,
           "result_count_median": 135.0,
           "result_count_max": 135,
           "result_files_min": 17,
           "result_files_median": 17.0,
           "result_files_max": 17,
-          "payload_bytes_median": 23947
+          "payload_bytes_median": 23812
         },
         {
           "key": "rename",
           "label": "Rename",
-          "median_ms": 22.355,
-          "p95_ms": 41.46,
-          "samples": 20,
+          "median_ms": 15.948204,
+          "p95_ms": 36.377872,
+          "samples": 120,
           "failures": 0,
           "empty_results": 0,
           "targets": 1,
           "result_unit": "edit",
+          "statuses": {
+            "ok": 120
+          },
           "result_count_min": 135,
           "result_count_median": 135.0,
           "result_count_max": 135,
           "result_files_min": 17,
           "result_files_median": 17.0,
           "result_files_max": 17,
-          "payload_bytes_median": 18033
+          "payload_bytes_median": 18016
+        },
+        {
+          "key": "edit_completion",
+          "label": "Completion after edit",
+          "median_ms": 24.997587,
+          "p95_ms": 54.785996,
+          "samples": 120,
+          "result_unit": "completion item",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 1787,
+          "result_count_median": 1787.0,
+          "result_count_max": 1787
+        },
+        {
+          "key": "edit_diagnostic",
+          "label": "Diagnostics after edit",
+          "median_ms": 1022.43442,
+          "p95_ms": 1032.499273,
+          "samples": 120,
+          "result_unit": "diagnostic",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 5,
+          "result_count_median": 5.0,
+          "result_count_max": 5
+        },
+        {
+          "key": "repair_diagnostic",
+          "label": "Diagnostics after repair",
+          "median_ms": 1060.6635325000002,
+          "p95_ms": 1068.862035,
+          "samples": 120,
+          "result_unit": "diagnostic",
+          "statuses": {
+            "ok": 120
+          },
+          "result_count_min": 60,
+          "result_count_median": 60.0,
+          "result_count_max": 60
         }
       ],
-      "settled_seconds": 33.37,
-      "diagnostics_published": 35,
+      "settled_seconds": 37.1,
+      "diagnostics_published": 75,
       "diagnostic_requests": 0,
       "notes": [],
-      "relative_to_fatou": 23.7
+      "relative_to_fatou": 29.1
     }
-  ],
-  "cli": {
-    "tree_files": 36,
-    "tree_bytes": 870581,
-    "runs": 5,
-    "cases": [
-      {
-        "key": "format_tree",
-        "command": "fatou format --check",
-        "target": "src tree",
-        "peak_rss_mb": 39.2,
-        "seconds": 0.02,
-        "input_bytes": 870581,
-        "exit_code": 1
-      },
-      {
-        "key": "lint_tree",
-        "command": "fatou lint",
-        "target": "src tree",
-        "peak_rss_mb": 26.6,
-        "seconds": 0.03,
-        "input_bytes": 870581,
-        "exit_code": 1
-      },
-      {
-        "key": "format_file",
-        "command": "fatou format --check",
-        "target": "one file",
-        "peak_rss_mb": 10.3,
-        "seconds": 0.01,
-        "input_bytes": 100388,
-        "exit_code": 1
-      },
-      {
-        "key": "lint_file",
-        "command": "fatou lint",
-        "target": "one file",
-        "peak_rss_mb": 9.3,
-        "seconds": 0.01,
-        "input_bytes": 100388,
-        "exit_code": 1
-      },
-      {
-        "key": "parse_file",
-        "command": "fatou parse",
-        "target": "one file",
-        "peak_rss_mb": 7.7,
-        "seconds": 0.01,
-        "input_bytes": 100388,
-        "exit_code": 0
-      },
-      {
-        "key": "version",
-        "command": "fatou --version",
-        "target": "process floor",
-        "peak_rss_mb": 4.6,
-        "seconds": 0.0,
-        "input_bytes": 0,
-        "exit_code": 0
-      },
-      {
-        "key": "true",
-        "command": "true",
-        "target": "harness floor",
-        "peak_rss_mb": 2.2,
-        "seconds": 0.0,
-        "input_bytes": 0,
-        "exit_code": 0
-      }
-    ]
-  }
+  ]
 }

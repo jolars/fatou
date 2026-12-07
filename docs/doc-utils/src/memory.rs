@@ -117,7 +117,7 @@ struct Server {
     settled_rss_mb: Option<f64>,
     peak_rss_mb: Option<f64>,
     #[serde(default)]
-    processes_at_settle: Option<u64>,
+    processes_at_settle: Option<f64>,
     #[serde(default)]
     settled_seconds: Option<f64>,
     #[serde(default)]
@@ -337,7 +337,7 @@ fn render_servers(m: &Memory) -> String {
         // A server that fanned work out to a helper is worth flagging inline:
         // its peak is the only milestone that saw the helper at all.
         let processes = match s.processes_at_settle {
-            Some(n) if n > 1 => format!("{} ({n} processes)", s.doing),
+            Some(n) if n > 1.0 => format!("{} ({n} processes)", s.doing),
             _ => s.doing.clone(),
         };
         table.push_str(&format!(
@@ -670,7 +670,7 @@ mod tests {
          "relative_to_fatou": 1.0, "notes": []},
         {"key": "jetls", "label": "JETLS", "doing": "type inference",
          "baseline_rss_mb": 795.3, "settled_rss_mb": 1962.5, "settled_pss_mb": 1960.0,
-         "peak_rss_mb": 2044.8, "processes_at_settle": 1, "settled_seconds": 34.47,
+         "peak_rss_mb": 2044.8, "processes_at_settle": 2.5, "settled_seconds": 34.47,
          "initialize_seconds": 5.93, "workspace_ready_seconds": 17.4,
          "documents_ready_seconds": 9.8,
          "request_latencies": [
@@ -758,6 +758,7 @@ mod tests {
             out.contains("| JETLS | 795 MB | 1962 MB | 2045 MB | 19.6x |"),
             "{out}"
         );
+        assert!(out.contains("type inference (2.5 processes)"), "{out}");
         assert!(out.contains("_Harness notes: JETLS: still busy"), "{out}");
     }
 

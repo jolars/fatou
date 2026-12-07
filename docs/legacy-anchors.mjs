@@ -1,6 +1,7 @@
 // Preserve anchors from earlier versions of the docs.
 export const legacyAnchors = {
   "cold-start": "command-line-memory-use",
+  "requests-and-editing": "warm-requests",
   "languageserver-jl": "languageserverjl",
   "jetls-jl": "jetlsjl",
   "runic-jl": "runicjl",

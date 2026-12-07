@@ -693,20 +693,18 @@ def measure_session(
     else:
 
         def collect_pushes():
-            for index, message in enumerate(
-                client.notifications[min(diagnostic_cursors.values()) :],
-                min(diagnostic_cursors.values()),
-            ):
+            for index, message in enumerate(client.notifications):
                 uri = (
                     message.get("params", {}).get("uri")
                     if isinstance(message.get("params"), dict)
                     else None
                 )
-                if (
-                    uri in diagnostic_cursors
-                    and index >= diagnostic_cursors[uri]
-                    and matching_diagnostics(message, uri, 1) is not None
-                ):
+                if uri not in diagnostic_cursors:
+                    continue
+                # The opened contents match the file on disk. A push server may
+                # publish workspace diagnostics before didOpen and omit a repeat.
+                version = 1 if index >= diagnostic_cursors[uri] else None
+                if matching_diagnostics(message, uri, version) is not None:
                     observed.add(uri)
             return len(observed) == len(uris) or not client.alive
 

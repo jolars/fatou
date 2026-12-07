@@ -70,17 +70,20 @@ The startup measurements cover three stages:
 - **Initialize** measures the server's response to the editor's initialization
   request.
 - **Workspace quiescence** estimates when background CPU activity settles.
-- **Open files ready** measures the time from opening the files until the
-  harness receives diagnostics for each file and background work settles.
+- **Open files ready** measures the time from opening the files until
+  diagnostics are available for each file and background work settles. Some
+  servers publish diagnostics for unchanged files while indexing the workspace.
 
 Artifacts from the earlier harness label CPU-based estimates as readiness,
 including the estimate after opening files.
 
 After startup, we time requests for document symbols, hover information,
-definitions, references, and renaming. The chart shows median response times.
-Tooltips and expandable tables include the 95th percentile (p95) and the number
-of results returned, which can differ between servers. The p95 is the time
-within which 95% of requests finish. Lower is faster.
+definitions, references, and renaming. We also time completion after an unsaved
+edit and diagnostics after introducing and repairing a syntax error. The chart
+shows median response times. Tooltips and expandable tables include the 95th
+percentile (p95) and the number of results returned, which can differ between
+servers. The p95 is the time within which 95% of requests finish. Lower is
+faster.
 
 {{ lsp-speed }}
 

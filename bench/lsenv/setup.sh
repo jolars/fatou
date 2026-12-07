@@ -11,7 +11,7 @@ BENCH_JULIA="${BENCH_JULIA:-julia}"
 LANGUAGESERVER_VERSION="6.0.1"
 # JETLS is unregistered; pin the checkout by commit.
 JETLS_REPO="https://github.com/aviatesk/JETLS.jl"
-JETLS_COMMIT="40a5e9cb824614ae7d7cf3e3a73f26282c0fa1cd"
+JETLS_COMMIT="8215fb5c00891660a4b12e8b5c43694d7cbc1311"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export JULIA_DEPOT_PATH="${JULIA_DEPOT_PATH:-$SCRIPT_DIR/depot:}"
