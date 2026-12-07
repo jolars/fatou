@@ -29,7 +29,7 @@
   errors. Propagate lint JSON serialization failures, including for non-UTF-8
   paths, and document the array schema, byte ranges, and stdout/stderr
   behavior.
-- [ ] Decouple CLI format verification from the latest syntax edition. Keep
+- [x] Decouple CLI format verification from the latest syntax edition. Keep
   verification behavior stable for invocations pinned to an explicit edition
   and account for files shared by multiple project contexts.
 - [ ] Publish the 1.x compatibility policy for the CLI and both Rust crates.

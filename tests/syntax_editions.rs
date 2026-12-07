@@ -615,6 +615,30 @@ fn cli_loads_external_includes_from_the_active_package() {
 }
 
 #[test]
+fn cli_format_verification_does_not_depend_on_the_pinned_edition() {
+    let dir = tempfile::tempdir().unwrap();
+    for edition in ["1.13", "1.14", "1.15"] {
+        let output = cli(
+            dir.path(),
+            &["format", "--syntax-edition", edition],
+            Some("function f("),
+        );
+        assert!(output.status.success(), "{edition}: {output:?}");
+        assert_eq!(output.stdout, b"function f(\n", "{edition}");
+
+        let output = cli(
+            dir.path(),
+            &["format", "--safe", "--syntax-edition", edition],
+            Some("function f("),
+        );
+        assert!(!output.status.success(), "{edition}: {output:?}");
+        assert!(output.stdout.is_empty(), "{edition}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("input does not parse cleanly"), "{stderr}");
+    }
+}
+
+#[test]
 fn safe_formatting_rejects_the_recovered_edition_errors() {
     let dir = tempfile::tempdir().unwrap();
     for (edition, source) in [
@@ -1197,14 +1221,17 @@ fn cli_withholds_writes_for_invalid_metadata_and_conflicting_include_contexts() 
         "[project]\nentry-points = [\"old/main.jl\", \"new/main.jl\"]\n",
     )
     .unwrap();
+    let shared = dir.path().join("shared.jl");
+    std::fs::write(&shared, "x  =  1\n").unwrap();
+    let output = cli(dir.path(), &["format", "shared.jl"], None);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(std::fs::read_to_string(&shared).unwrap(), "x = 1\n");
+
     let input = "typegroup  =  1\n";
-    std::fs::write(dir.path().join("shared.jl"), input).unwrap();
+    std::fs::write(&shared, input).unwrap();
     let output = cli(dir.path(), &["format", "shared.jl"], None);
     assert!(!output.status.success());
-    assert_eq!(
-        std::fs::read_to_string(dir.path().join("shared.jl")).unwrap(),
-        input
-    );
+    assert_eq!(std::fs::read_to_string(&shared).unwrap(), input);
     let output = cli(
         dir.path(),
         &["format", "--syntax-edition", "1.13", "shared.jl"],

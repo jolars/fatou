@@ -1060,6 +1060,7 @@ pub fn format_source(
     safe: bool,
     selections: &[(SourceContext, EditionSelection)],
 ) -> Result<String, String> {
+    let verify = safe || selections.len() > 1;
     let mut result = None;
     let mut editions = std::collections::BTreeSet::new();
     for (_, selection) in selections {
@@ -1070,8 +1071,7 @@ pub fn format_source(
         let options = crate::formatter::FormatOptions::default()
             .with_style(style)
             .with_parse_options(parse_options);
-        let formatted = if safe || selections.len() > 1 || parse_options != ParseOptions::default()
-        {
+        let formatted = if verify {
             crate::formatter::format_verified_with_options(text, options)
                 .map_err(|error| error.to_string())?
         } else {

@@ -52,6 +52,11 @@ flag with `--check` to verify preservation and check layout without writes:
 fatou format --safe --check .
 ```
 
+For a file with one loading context, use `--safe` to enable verification
+under its selected syntax edition. When multiple loading contexts apply to
+a file, Fatou always verifies the output under every applicable edition and
+requires the same formatted text in every context.
+
 ## Format standard input
 
 Pass `-` to read a buffer from standard input and write the formatted result to
