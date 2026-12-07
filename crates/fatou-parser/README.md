@@ -38,10 +38,10 @@ reports `premature end of input` with a zero-width range at EOF.
 `parser::reparse` and `parser::reparse_edits` reuse a previous parse. They
 require valid UTF-8 byte ranges and verify that the edits produce the requested
 text exactly. In a batch, each range refers to the text after the preceding
-edits. A successful reparse gives the same tree and diagnostics as a fresh
-parse with the same options. If either function returns `None`, parse the new
-text in full. Use `ReparseTier` for logging and measurement. The strategy and
-whether an edit can be reparsed incrementally may change between releases.
+edits. A successful reparse gives the same tree and diagnostics as a fresh parse
+with the same options. If either function returns `None`, parse the new text in
+full. Use `ReparseTier` for logging and measurement. The strategy and whether an
+edit can be reparsed incrementally may change between releases.
 
 Typed AST navigation is available through `fatou_parser::ast`. Its
 `DocAttachment` view recognizes Julia's ordinary docstrings and exact
