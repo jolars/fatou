@@ -8,16 +8,15 @@
 //! unhandled constructs byte-identical while coverage grows (see `rules` and
 //! `core`). Hand-authored fixtures (`tests/formatter.rs`) gate the output.
 
-pub mod core;
-pub mod ir;
-pub mod printer;
-pub mod rules;
-pub mod style;
+pub(crate) mod core;
+mod ir;
+mod printer;
+pub(crate) mod rules;
+mod style;
 
 pub use core::{
-    FormatError, FormatOptions, RangeFormatted, VerifiedFormatError, format, format_node,
-    format_node_with_options, format_range, format_range_with_options, format_verified,
-    format_verified_with_options, format_verified_with_style, format_with_options,
-    format_with_style, print_document,
+    FormatError, FormatOptions, RangeFormatted, VerifiedFormatError, format, format_range,
+    format_range_with_options, format_verified, format_verified_with_options,
+    format_verified_with_style, format_with_options, format_with_style,
 };
 pub use style::{FormatStyle, LineEnding};

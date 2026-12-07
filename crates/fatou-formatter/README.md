@@ -35,12 +35,8 @@ Macro calls used as operator operands gain parentheses when needed to keep the
 operator outside their argument list. For example, `(@m x\n - y)` formats to
 `((@m x) - y)`.
 
-`format_node` and `format_range` accept an already-parsed
-[fatou-parser](https://crates.io/crates/fatou-parser) CST, whole or a byte range
-of it.
-
-Range formatting takes a half-open range of UTF-8 byte offsets in the original
-source. Empty ranges represent cursor positions. Invalid offsets return
+`format_range` takes the source text and a half-open range of UTF-8 byte
+offsets. Empty ranges represent cursor positions. Invalid offsets return
 `FormatError::InvalidRange`, and `Ok(None)` means the formatter skipped a valid
 selection. Apply the returned replacement span, which can extend to complete
 statements and adjacent lines when aligning trailing comments.
@@ -57,8 +53,9 @@ independently of the `fatou` CLI.
 
 ### Syntax editions
 
-Use `FormatOptions { style, parse_options }` with `format_with_options` or
-`format_verified_with_options` to select a Julia syntax edition independently of
-layout. CST and range APIs also have `_with_options` variants; pass the options
-used to parse their input tree. Existing APIs use the latest edition.
+Build options from `FormatOptions::default()` using `with_style` and
+`with_parse_options`. Pass `ParseOptions::new(edition)` from `fatou-parser`
+to select a Julia syntax edition for `format_with_options`,
+`format_verified_with_options`, or `format_range_with_options`. The default
+tracks the latest supported edition.
 `verify_format_with_options` compares both texts under the same edition.

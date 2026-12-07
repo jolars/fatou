@@ -1,4 +1,4 @@
-//! Formatting-invariant AST shape — the basis of `ast(x) == ast(format(x))`.
+//! Formatting-invariant AST shape, the basis of `ast(x) == ast(format(x))`.
 //!
 //! The formatter's other invariants are all *local*: idempotence says a second
 //! pass changes nothing, and a clean reparse says the output is still Julia.

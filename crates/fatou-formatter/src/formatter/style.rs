@@ -11,6 +11,7 @@
     serde(default, rename_all = "kebab-case")
 )]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[non_exhaustive]
 pub struct FormatStyle {
     pub line_width: u32,
     pub indent_width: u32,

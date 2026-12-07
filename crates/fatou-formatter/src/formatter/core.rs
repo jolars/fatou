@@ -1,17 +1,12 @@
 //! Formatter entry points.
 //!
-//! Walking-skeleton stage: [`format()`] parses to the lossless CST, lowers it to
-//! the layout IR via [`rules::lower`](crate::formatter::rules::lower), and prints
-//! it. Constructs with a rule are reshaped to Fatou's deterministic style;
-//! everything else is lowered transparently, so it stays byte-identical and the
-//! whole pass remains idempotent while rules land incrementally.
-//! [`print_document`] exercises the IR/printer foundation directly.
+//! [`format()`] parses to a lossless CST, lowers it to the layout IR, and
+//! prints it.
 
 use std::ops::Range;
 
 use rowan::{NodeOrToken, TextRange, TextSize};
 
-use crate::formatter::ir::Ir;
 use crate::formatter::printer::{print, print_at};
 use crate::formatter::rules::{base_indent_level, lower, lower_body_range};
 use crate::formatter::style::{FormatStyle, apply_line_ending};
@@ -19,7 +14,7 @@ use crate::formatter::style::{FormatStyle, apply_line_ending};
 use crate::parser::parse;
 use crate::parser::{ParseOptions, parse_with_options};
 use crate::syntax::{SyntaxKind, SyntaxNode};
-use crate::verify::{VerificationError, verification_baseline, verify_against};
+use crate::verification::{VerificationError, verification_baseline, verify_against};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FormatError {
@@ -85,6 +80,7 @@ impl From<VerificationError> for VerifiedFormatError {
 /// Fully resolved formatting and parsing options. Edition selection belongs to
 /// the host; the formatter never reads project files.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FormatOptions {
     pub style: FormatStyle,
     pub parse_options: ParseOptions,
@@ -145,10 +141,7 @@ pub fn format_verified_with_style(
 /// Format an already-parsed CST `root` with the given style. The language
 /// server's warm path: it reuses the salsa-cached parse instead of re-parsing
 /// the buffer (see `lsp::format::format_edits_via_db`).
-pub fn format_node(
-    root: &crate::syntax::SyntaxNode,
-    style: FormatStyle,
-) -> Result<String, FormatError> {
+pub fn format_node(root: &SyntaxNode, style: FormatStyle) -> Result<String, FormatError> {
     let doc = lower(root);
     let eol = style
         .line_ending
@@ -156,10 +149,7 @@ pub fn format_node(
     Ok(apply_line_ending(&print(&doc, style), eol))
 }
 
-/// Whether `root`'s source begins with a CRLF line ending. The CST-side twin of
-/// [`source_is_crlf`](crate::formatter::style), for the callers that hold the
-/// source as a tree ([`format_node`], [`format_range`]) rather than a `&str`.
-/// Only [`LineEnding::Auto`](crate::formatter::LineEnding) consults it.
+/// Whether `root`'s first line ends in CRLF.
 fn node_source_is_crlf(root: &SyntaxNode) -> bool {
     // Find the char immediately preceding the first `\n` and report whether it
     // is `\r`. We scan chunks rather than indexing by byte offset: the byte
@@ -181,12 +171,6 @@ fn node_source_is_crlf(root: &SyntaxNode) -> bool {
     is_crlf
 }
 
-/// Render an arbitrary IR document. Exposed so the (forthcoming) per-construct
-/// rules can be unit tested directly against the layout engine.
-pub fn print_document(doc: &Ir, style: FormatStyle) -> String {
-    print(doc, style)
-}
-
 /// The result of [`format_range`]: replace `range` of the source with `text`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RangeFormatted {
@@ -198,7 +182,7 @@ pub struct RangeFormatted {
     pub text: String,
 }
 
-/// Format the statements of `root` that overlap `range`. The selection uses
+/// Format the statements in `input` that overlap `range`. The selection uses
 /// half-open UTF-8 byte offsets in the original source. An empty selection
 /// acts as a cursor and may select a statement at its edge.
 ///
@@ -209,9 +193,29 @@ pub struct RangeFormatted {
 /// # Errors
 ///
 /// Returns [`FormatError::InvalidRange`] if the selection is reversed, extends
-/// outside `root`, or has an endpoint inside a UTF-8 code point.
+/// outside `input`, or has an endpoint inside a UTF-8 code point.
 pub fn format_range(
-    root: &crate::syntax::SyntaxNode,
+    input: &str,
+    range: Range<usize>,
+    style: FormatStyle,
+) -> Result<Option<RangeFormatted>, FormatError> {
+    format_range_with_options(input, range, FormatOptions::default().with_style(style))
+}
+
+/// Range-format source using the supplied style and parsing options.
+/// See [`format_range`] for selection and replacement semantics.
+pub fn format_range_with_options(
+    input: &str,
+    range: Range<usize>,
+    options: FormatOptions,
+) -> Result<Option<RangeFormatted>, FormatError> {
+    let parsed = parse_with_options(input, options.parse_options);
+    format_node_range(&parsed.cst, range, options.style)
+}
+
+/// Range-format an existing CST without reparsing the input.
+pub fn format_node_range(
+    root: &SyntaxNode,
     range: Range<usize>,
     style: FormatStyle,
 ) -> Result<Option<RangeFormatted>, FormatError> {
@@ -269,9 +273,9 @@ fn statement_container(root: &SyntaxNode, range: TextRange) -> SyntaxNode {
 
 /// Format using an explicitly selected syntax edition.
 pub fn format_with_options(input: &str, options: FormatOptions) -> Result<String, FormatError> {
-    format_node_with_options(
+    format_node(
         &parse_with_options(input, options.parse_options).cst,
-        options,
+        options.style,
     )
 }
 
@@ -282,28 +286,9 @@ pub fn format_verified_with_options(
 ) -> Result<String, VerifiedFormatError> {
     let parsed = parse_with_options(input, options.parse_options);
     let baseline = verification_baseline(&parsed, options.parse_options)?;
-    let formatted = format_node_with_options(&parsed.cst, options)?;
+    let formatted = format_node(&parsed.cst, options.style)?;
     verify_against(&baseline, &formatted)?;
     Ok(formatted)
-}
-
-/// Format a tree parsed with `options.parse_options`. Existing layout rules
-/// operate on that edition's CST; space-form macro arguments stay together.
-pub fn format_node_with_options(
-    root: &crate::syntax::SyntaxNode,
-    options: FormatOptions,
-) -> Result<String, FormatError> {
-    format_node(root, options.style)
-}
-
-/// Range-format a tree parsed with `options.parse_options`.
-/// See [`format_range`] for selection and replacement semantics.
-pub fn format_range_with_options(
-    root: &crate::syntax::SyntaxNode,
-    range: Range<usize>,
-    options: FormatOptions,
-) -> Result<Option<RangeFormatted>, FormatError> {
-    format_range(root, range, options.style)
 }
 
 #[cfg(test)]
@@ -413,7 +398,7 @@ mod tests {
         let source = "a=1 # first\nlong_name=2 # second\nz=3\n";
         let parsed = parse(source);
         let cursor = source.find("long_name").unwrap();
-        let formatted = format_range(&parsed.cst, cursor..cursor, FormatStyle::default())
+        let formatted = format_node_range(&parsed.cst, cursor..cursor, FormatStyle::default())
             .unwrap()
             .expect("range should format");
 

@@ -3,16 +3,16 @@
 //! This crate is the formatting engine of the [fatou](https://fatou.dev) CLI,
 //! extracted so embedders (such as a dprint Wasm plugin) can use it without
 //! the CLI's filesystem and process machinery. It formats a source string or
-//! an already-parsed [`fatou_parser`] CST; batch file walking, caching, and
-//! config discovery stay host-side.
+//! a range within it. Batch file walking, caching, and config discovery stay
+//! host-side.
 //!
 //! # Main entry points
 //!
 //! - [`format()`] / [`format_with_style`] — format a source string.
 //! - [`format_verified()`] / [`format_verified_with_style`] — format and prove
 //!   that the result preserves the parsed program and comments.
-//! - [`format_node`] / [`format_range`] — format an already-parsed
-//!   [`fatou_parser::syntax::SyntaxNode`], whole or a byte range of it.
+//! - [`format_range`] / [`format_range_with_options`] — format a selection
+//!   given as a UTF-8 byte range in the source.
 //! - [`FormatStyle`] — the layout knobs, with [`Default`] matching the fatou
 //!   CLI's defaults.
 //! - [`verify::verify_format`] — verify two source strings directly.
@@ -29,22 +29,23 @@
 //! - `schema` — additionally derives `schemars::JsonSchema`, so an embedder
 //!   (e.g. a dprint plugin) can generate a config schema.
 
-pub mod formatter;
+mod formatter;
+mod verification;
 
-pub mod parser;
-pub mod syntax;
-pub mod verify;
+use fatou_parser::{parser, syntax};
 
-/// The `rowan` version this crate's CST types are built on.
-///
-/// Use this re-export to name Rowan types when working directly with the CST.
-pub use rowan;
+/// Check whether formatted source preserves the program and comments.
+pub mod verify {
+    pub use crate::verification::{
+        VerificationError, ast_shape, ast_shape_with_options, verify_format,
+        verify_format_with_options,
+    };
+}
 
 pub use formatter::{
     FormatError, FormatOptions, FormatStyle, LineEnding, RangeFormatted, VerifiedFormatError,
-    format, format_node, format_node_with_options, format_range, format_range_with_options,
-    format_verified, format_verified_with_options, format_verified_with_style, format_with_options,
-    format_with_style, print_document,
+    format, format_range, format_range_with_options, format_verified, format_verified_with_options,
+    format_verified_with_style, format_with_options, format_with_style,
 };
 pub use verify::VerificationError;
 
@@ -52,6 +53,6 @@ pub use verify::VerificationError;
 /// functions may change without notice.
 #[doc(hidden)]
 pub mod internal {
-    pub use crate::formatter::core::{format_node, format_range as format_node_range};
-    pub use crate::verify::verify_format_from_parse;
+    pub use crate::formatter::core::{format_node, format_node_range};
+    pub use crate::verification::verify_format_from_parse;
 }

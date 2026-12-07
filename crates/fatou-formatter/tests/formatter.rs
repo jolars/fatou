@@ -63,14 +63,10 @@ const KNOWN_DRIFT: &[(&str, &str)] = &[
 ];
 
 fn fixture_options(case: &Path) -> FormatOptions {
-    FormatOptions {
-        style: FormatStyle::default(),
-        parse_options: fs::read_to_string(case.join("edition.txt"))
-            .map(|v| ParseOptions {
-                syntax_edition: v.trim().parse().unwrap(),
-            })
-            .unwrap_or_default(),
-    }
+    let parse_options = fs::read_to_string(case.join("edition.txt"))
+        .map(|v| ParseOptions::new(v.trim().parse().unwrap()))
+        .unwrap_or_default();
+    FormatOptions::default().with_parse_options(parse_options)
 }
 
 fn fixture_dirs() -> Vec<PathBuf> {
@@ -176,10 +172,9 @@ fn import_sorting_protects_code_after_a_moved_line_comment() {
     assert_eq!(format(input).unwrap(), expected);
     assert_eq!(fatou_formatter::format_verified(input).unwrap(), expected);
 
-    let parsed = parse_with_options(input, ParseOptions::default());
     let cursor = input.find("apple").unwrap();
     assert_eq!(
-        format_range(&parsed.cst, cursor..cursor, FormatStyle::default()).unwrap(),
+        format_range(input, cursor..cursor, FormatStyle::default()).unwrap(),
         None,
     );
 
@@ -193,9 +188,8 @@ fn import_sorting_protects_code_after_a_moved_line_comment() {
 #[test]
 fn import_sorting_range_includes_the_final_comment() {
     let input = "module Foo\r\nusing Zoo: zebra, apple # apple note\r\nend\r\n";
-    let parsed = parse_with_options(input, ParseOptions::default());
     let cursor = input.find("apple note").unwrap();
-    let edit = format_range(&parsed.cst, cursor..cursor, FormatStyle::default())
+    let edit = format_range(input, cursor..cursor, FormatStyle::default())
         .unwrap()
         .unwrap();
     let mut formatted = input.to_owned();
@@ -211,23 +205,21 @@ fn import_sorting_range_includes_the_final_comment() {
 fn range_formatting_rejects_invalid_byte_offsets() {
     let input = "é=1";
     let options = FormatOptions::default();
-    let parsed = parse_with_options(input, options.parse_options);
     let end = input.len();
     for range in [end..0, 0..end + 1, 0..usize::MAX, 1..end, 0..1, 1..1] {
         assert_eq!(
-            format_range_with_options(&parsed.cst, range.clone(), options),
+            format_range_with_options(input, range.clone(), options),
             Err(FormatError::InvalidRange { range }),
         );
     }
 
-    let formatted = format_range(&parsed.cst, end..end, options.style)
+    let formatted = format_range(input, end..end, options.style)
         .unwrap()
         .unwrap();
     assert_eq!(formatted.range, 0..end);
     assert_eq!(formatted.text, "é = 1");
 
-    let empty = parse_with_options("", options.parse_options);
-    assert_eq!(format_range(&empty.cst, 0..0, options.style), Ok(None));
+    assert_eq!(format_range("", 0..0, options.style), Ok(None));
 }
 
 #[test]
@@ -242,10 +234,7 @@ function check_header(lines)
     println(\"Header not found\")
 end
 ";
-    let style = FormatStyle {
-        line_width: 50,
-        ..FormatStyle::default()
-    };
+    let style = FormatStyle::default().with_line_width(50);
     let formatted = format_with_style(input, style).unwrap();
     assert_eq!(formatted, input);
     assert_eq!(format_with_style(&formatted, style).unwrap(), formatted);
@@ -275,10 +264,7 @@ fn parenthesized_multiline_macros_preserve_argument_scope() {
             let input = input.replace('\n', newline);
             assert_eq!(ast_shape(&input), ast_shape(explicit), "{input:?}");
             for line_width in [24, 80] {
-                let style = FormatStyle {
-                    line_width,
-                    ..FormatStyle::default()
-                };
+                let style = FormatStyle::default().with_line_width(line_width);
                 let formatted = format_with_style(&input, style).unwrap();
                 verify_format(&input, &formatted).unwrap();
                 assert_eq!(
@@ -332,10 +318,7 @@ fn macro_operator_fences_follow_expression_structure() {
     ] {
         assert_eq!(ast_shape(input), ast_shape(explicit), "{input:?}");
         for line_width in [24, 80] {
-            let style = FormatStyle {
-                line_width,
-                ..FormatStyle::default()
-            };
+            let style = FormatStyle::default().with_line_width(line_width);
             let formatted = format_with_style(input, style).unwrap();
             verify_format(input, &formatted).unwrap();
             assert_eq!(
@@ -359,10 +342,7 @@ fn macro_generator_bodies_preserve_the_program() {
     ] {
         assert_eq!(ast_shape(input), ast_shape(explicit), "{input:?}");
         for line_width in [24, 80] {
-            let style = FormatStyle {
-                line_width,
-                ..FormatStyle::default()
-            };
+            let style = FormatStyle::default().with_line_width(line_width);
             let formatted = format_with_style(input, style).unwrap();
             verify_format(input, &formatted).unwrap();
             assert_eq!(format_with_style(explicit, style).unwrap(), formatted);
@@ -382,10 +362,7 @@ fn macro_list_items_keep_commas_outside_the_call() {
     ] {
         assert_eq!(ast_shape(input), ast_shape(explicit), "{input:?}");
         for line_width in [24, 80] {
-            let style = FormatStyle {
-                line_width,
-                ..FormatStyle::default()
-            };
+            let style = FormatStyle::default().with_line_width(line_width);
             let formatted = format_with_style(input, style).unwrap();
             verify_format(input, &formatted).unwrap();
             assert_eq!(format_with_style(explicit, style).unwrap(), formatted);

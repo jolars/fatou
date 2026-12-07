@@ -6,12 +6,8 @@ use fatou_parser::parser::{ParseOptions, SyntaxEdition, parse_with_options};
 
 #[test]
 fn formatting_and_verification_share_the_selected_edition() {
-    let options = FormatOptions {
-        style: FormatStyle::default(),
-        parse_options: ParseOptions {
-            syntax_edition: SyntaxEdition::Julia113,
-        },
-    };
+    let options =
+        FormatOptions::default().with_parse_options(ParseOptions::new(SyntaxEdition::Julia113));
     let input = "module A\ntypegroup=1\nend\n";
     let output = format_verified_with_options(input, options).unwrap();
     assert_eq!(output, "module A\ntypegroup = 1\nend\n");
@@ -24,15 +20,9 @@ fn formatting_reparses_and_is_idempotent_in_each_edition() {
     for &edition in SyntaxEdition::ALL {
         for width in [24, 80] {
             for newline in ["\n", "\r\n"] {
-                let options = FormatOptions {
-                    style: FormatStyle {
-                        line_width: width,
-                        ..FormatStyle::default()
-                    },
-                    parse_options: ParseOptions {
-                        syntax_edition: edition,
-                    },
-                };
+                let options = FormatOptions::default()
+                    .with_style(FormatStyle::default().with_line_width(width))
+                    .with_parse_options(ParseOptions::new(edition));
                 for input in [
                     "(@info \"message\" x=long_function(argument_one, argument_two))",
                     "module A\nf(x)=x+1\nend",
