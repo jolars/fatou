@@ -3,9 +3,9 @@ layout: home
 title: Fatou
 hero:
   name: Fatou
-  text: Julia tooling, minus the runtime.
-  tagline: A formatter, linter, and language server for Julia, written in Rust.
-    Keep your code consistent and get feedback as you write, without starting Julia.
+  text: Lean and fast tooling for Julia.
+  tagline: A formatter, linter, and language server for Julia that doesn't need to run Julia.
+    Keep your code consistent and get feedback as you write.
   image:
     light: /images/logo-hero.png
     dark: /images/logo-hero-dark.png
