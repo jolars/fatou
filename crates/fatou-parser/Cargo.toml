@@ -33,7 +33,7 @@ unicode-normalization = "0.1.24"
 
 [dev-dependencies]
 insta = "1.47.2"
-serde_json = "1.0.145"
+serde_json = "1.0.157"
 
 [[bench]]
 name = "reparse"
