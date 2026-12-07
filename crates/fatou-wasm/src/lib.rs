@@ -201,12 +201,11 @@ mod tests {
     }
 
     fn diagnostic(message: &str, start: usize, end: usize) -> ParseDiagnostic {
-        ParseDiagnostic {
-            message: message.into(),
-            start,
-            end,
-            ..parse(")").diagnostics.remove(0)
-        }
+        let mut diagnostic = parse(")").diagnostics.remove(0);
+        diagnostic.message = message.into();
+        diagnostic.start = start;
+        diagnostic.end = end;
+        diagnostic
     }
 
     #[test]
