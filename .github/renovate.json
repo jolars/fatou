@@ -21,8 +21,7 @@
   },
   "packageRules": [
     {
-      "matchManagers": ["github-actions"],
-      "semanticCommitType": "ci"
+      "matchManagers": ["github-actions"]
     },
     {
       "matchManagers": ["github-actions"],
