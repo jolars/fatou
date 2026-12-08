@@ -280,7 +280,8 @@ fn lint_json_reports_execution_errors_as_objects() {
     }
 }
 
-#[cfg(unix)]
+// macOS's default filesystem rejects the invalid UTF-8 test filename.
+#[cfg(all(unix, not(target_vendor = "apple")))]
 #[test]
 fn lint_json_reports_non_utf8_diagnostic_paths_as_serialization_errors() {
     use std::ffi::OsStr;
