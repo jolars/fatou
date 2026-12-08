@@ -38,13 +38,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install Rust 1.89
-        run: rustup toolchain install 1.89.0
+      - name: Install Rust 1.95
+        run: rustup toolchain install 1.95.0
       - uses: Swatinem/rust-cache@v2
         with:
           key: msrv
       - name: Check
-        run: cargo +1.89.0 check --workspace --all-targets --all-features --locked
+        run: cargo +1.95.0 check --workspace --all-targets --all-features --locked
 
   wasm:
     name: wasm build

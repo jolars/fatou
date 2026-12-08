@@ -21,8 +21,8 @@ Enter with `devenv shell`; re-enter after changing the interpreter pin. The root
 asset tools through Julia's package manager. The parser oracle loads its
 matching JuliaSyntax checkout separately.
 
-Nix is not required, though. Rust 1.89 or newer is enough to build Fatou; the
-development toolchain tracks stable through `rust-toolchain.toml`:
+You can also build Fatou with Rust 1.95 or newer. The development toolchain
+tracks stable through `rust-toolchain.toml`:
 
 ```sh
 cargo build --workspace
