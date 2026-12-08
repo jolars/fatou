@@ -31,8 +31,10 @@ Use `--check` to verify formatting in CI or before committing:
 fatou format --check .
 ```
 
-The command prints diffs and exits nonzero if any file would change. Add
-`--quiet` to keep the file list and summary without printing diffs. See
+The command exits with `0` if every file is already formatted, `1` if any file
+would change, or `2` if it encounters an error such as a failed file read or
+failed verification with `--safe`. It prints diffs to stdout and errors to
+stderr. Add `--quiet` to print the file list and summary without the diffs. See
 [Integrations](integrations.md) for GitHub Actions, pre-commit, and dprint.
 
 ## Verify preservation before writing

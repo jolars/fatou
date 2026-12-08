@@ -25,7 +25,7 @@
   offsets and how the replacement span can widen.
 - [x] Make the root `fatou` package binary-only and keep Rust test and tooling
   access in the unpublished `fatou-dev` crate.
-- [ ] Define CLI exit statuses for findings, formatting drift, and execution
+- [x] Define CLI exit statuses for findings, formatting drift, and execution
   errors. Propagate lint JSON serialization failures, including for non-UTF-8
   paths, and document the array schema, byte ranges, and stdout/stderr
   behavior.

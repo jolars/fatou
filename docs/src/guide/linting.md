@@ -16,9 +16,16 @@ Directory walks honor `.gitignore` and the exclusions in `fatou.toml`.
 Explicitly named files are still checked unless you add `--force-exclude`. See
 [excluding files](configuration.md#excluding-files).
 
-Findings include a source location, rule ID, and explanation. Lint findings and
-parse errors cause a nonzero exit status, so the command can gate CI. Fix parse
-errors before expecting lint rules to run on that file. Informational
+Findings include a source location, rule ID, and explanation. Use the exit
+status to gate CI:
+
+  | Status | Meaning                                                                                                                   |
+  | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+  | `0`    | No lint findings or parse errors.                                                                                         |
+  | `1`    | Lint findings or parse errors. With `--fix`, this means they remain after fixing.                                         |
+  | `2`    | The command encountered an error, such as a bad configuration, an unreadable file, or a failure to serialize diagnostics. |
+
+Fix parse errors before expecting lint rules to run on that file. Informational
 `analysis-incomplete` notices explain skipped analysis and do not fail the
 check.
 
@@ -28,6 +35,32 @@ For compact output or machine-readable diagnostics:
 fatou lint --output concise .
 fatou lint --output json .
 ```
+
+With `--output json`, a completed check writes one JSON array to stdout. The
+array contains diagnostics, including any parse errors and analysis notices, and
+is empty (`[]`) when there are none. Each diagnostic has these fields:
+
+  | Field      | Value                                                                                                                                                       |
+  | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `rule`     | Rule ID or diagnostic code.                                                                                                                                 |
+  | `severity` | `error`, `warning`, `info`, or `hint`.                                                                                                                      |
+  | `path`     | Source path as a string, or `null` if unavailable.                                                                                                          |
+  | `range`    | Source span with integer `start` and `end` offsets.                                                                                                         |
+  | `message`  | An object with a `name`, a `body`, and a `suggestion` that can be `null`.                                                                                   |
+  | `fixes`    | An array of replacement objects, each with a `description`, replacement `content`, `start` and `end` offsets, and an `applicability` of `safe` or `unsafe`. |
+
+Diagnostic and fix spans use zero-based UTF-8 byte offsets from the start of the
+source file. The start is inclusive and the end is exclusive.
+
+If execution fails after the command-line arguments have been parsed, JSON mode
+writes an object such as
+`{"error":"failed to serialize lint diagnostics: path contains invalid UTF-8 characters"}`
+to stdout and exits with status `2`. A reported path must be valid UTF-8 to
+appear in a diagnostic array. With `--fix`, an output error can occur after
+edits have already been written.
+
+Human-readable diagnostics in pretty and concise modes, warnings, summaries, and
+error messages go to stderr. Argument parsing errors also go to stderr.
 
 ## Choose rules
 

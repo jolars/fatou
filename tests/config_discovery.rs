@@ -33,7 +33,7 @@ fn safe_format_config_preflights_files_and_checks() {
         vec!["format", "--check", "input.jl", "broken.jl"],
     ] {
         let output = sandbox.run(sandbox.path(), &[], &args);
-        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
         assert!(output.stdout.is_empty(), "{output:?}");
         assert!(
             stderr(&output).contains("safe formatting verification failed"),

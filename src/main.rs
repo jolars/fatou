@@ -20,19 +20,29 @@ use crate::debug::{
 };
 use crate::file_discovery::ExcludeFilter;
 use crate::formatter::FormatStyle;
-use crate::linter::{LintStatus, OutputMode, RenderOptions};
+use crate::linter::{Diagnostic, LintStatus, OutputMode, RenderOptions};
 use crate::parse_context::{ContextCatalog, EditionSelection, EditionSource, SourceContext};
 use crate::parser::{SyntaxEdition, parse_with_options, to_juliasyntax_sexpr_with_options};
 
 fn main() -> ExitCode {
     env_logger::init();
     let cli = Cli::parse();
+    let lint_json = matches!(
+        &cli.command,
+        Commands::Lint {
+            output: LintOutput::Json,
+            ..
+        }
+    );
 
     match run(cli) {
         Ok(code) => code,
         Err(message) => {
             eprintln!("error: {message}");
-            ExitCode::FAILURE
+            if lint_json {
+                println!("{}", serde_json::json!({ "error": message }));
+            }
+            ExitCode::from(2)
         }
     }
 }
@@ -597,11 +607,11 @@ fn run_lint(
     // `lint` has no stdin pipeline (findings are reported against a path), so
     // `-` is rejected by name rather than walked into "path does not exist".
     if paths.iter().any(|path| is_stdin_path(path)) {
-        usage_error(
-            "lint",
-            clap::error::ErrorKind::ArgumentConflict,
-            "`lint` cannot read from stdin; pass files or directories",
-        );
+        let message = "`lint` cannot read from stdin; pass files or directories";
+        if output == LintOutput::Json {
+            return Err(message.to_string());
+        }
+        usage_error("lint", clap::error::ErrorKind::ArgumentConflict, message);
     }
     if paths.is_empty() {
         return Err("lint requires at least one path".to_string());
@@ -616,14 +626,6 @@ fn run_lint(
         )?)
     };
 
-    let mode = match output {
-        LintOutput::Pretty => OutputMode::Pretty,
-        LintOutput::Concise => OutputMode::Concise,
-        LintOutput::Json => OutputMode::Json,
-    };
-
-    let use_color = color_enabled(color, std::io::stderr().is_terminal());
-
     // A resolution-dependent rule resolves names across files: harvest the
     // enclosing project so a sibling file's `using`/`import`, same-module
     // globals, and documentation targets resolve exactly as in the language
@@ -636,7 +638,7 @@ fn run_lint(
     if fix || unsafe_fixes {
         return run_lint_fix(
             paths,
-            mode,
+            output,
             unsafe_fixes,
             color,
             config,
@@ -672,11 +674,7 @@ fn run_lint(
         .iter()
         .flat_map(|report| report.diagnostics.clone())
         .collect();
-    let rendered =
-        linter::render_findings(&diagnostics, RenderOptions::new(mode, use_color), &|path| {
-            path.and_then(|p| std::fs::read_to_string(p).ok())
-        });
-    emit(mode, &rendered);
+    emit_lint_diagnostics(&diagnostics, output, color)?;
 
     let has_parse_errors = result
         .reports
@@ -784,7 +782,7 @@ fn lint_anchor(paths: &[PathBuf]) -> PathBuf {
 #[allow(clippy::too_many_arguments)]
 fn run_lint_fix(
     paths: Vec<PathBuf>,
-    mode: OutputMode,
+    output: LintOutput,
     unsafe_fixes: bool,
     color: ColorChoice,
     config: &Config,
@@ -794,7 +792,6 @@ fn run_lint_fix(
     julia_target: Option<crate::julia_version::VersionRange>,
     syntax_edition: Option<SyntaxEdition>,
 ) -> Result<ExitCode, String> {
-    let use_color = color_enabled(color, std::io::stderr().is_terminal());
     let files =
         crate::file_discovery::collect_julia_files(&paths, exclude).map_err(|e| e.to_string())?;
     let script_context = (!entry_points.is_empty()).then(|| {
@@ -887,11 +884,7 @@ fn run_lint_fix(
         .collect();
     }
 
-    let rendered =
-        linter::render_findings(&remaining, RenderOptions::new(mode, use_color), &|path| {
-            path.and_then(|p| std::fs::read_to_string(p).ok())
-        });
-    emit(mode, &rendered);
+    emit_lint_diagnostics(&remaining, output, color)?;
 
     if applied > 0 {
         eprintln!("fixed {applied} issue(s) in {changed_files} file(s)");
@@ -911,14 +904,28 @@ fn warn_unknown_rules(unknown: &[String]) {
     }
 }
 
-/// Route rendered lint output: JSON to stdout (machine-readable), human-facing
-/// pretty/concise to stderr.
-fn emit(mode: OutputMode, rendered: &str) {
-    if matches!(mode, OutputMode::Json) {
-        print!("{rendered}");
-    } else {
-        eprint!("{rendered}");
-    }
+fn emit_lint_diagnostics(
+    diagnostics: &[Diagnostic],
+    output: LintOutput,
+    color: ColorChoice,
+) -> Result<(), String> {
+    let mode = match output {
+        LintOutput::Pretty => OutputMode::Pretty,
+        LintOutput::Concise => OutputMode::Concise,
+        LintOutput::Json => {
+            let rendered = serde_json::to_string_pretty(diagnostics)
+                .map_err(|error| format!("failed to serialize lint diagnostics: {error}"))?;
+            print!("{rendered}");
+            return Ok(());
+        }
+    };
+    let use_color = color_enabled(color, std::io::stderr().is_terminal());
+    let rendered =
+        linter::render_findings(diagnostics, RenderOptions::new(mode, use_color), &|path| {
+            path.and_then(|p| std::fs::read_to_string(p).ok())
+        });
+    eprint!("{rendered}");
+    Ok(())
 }
 
 fn color_enabled(choice: ColorChoice, is_terminal: bool) -> bool {

@@ -2,8 +2,7 @@
 //!
 //! `Pretty` draws source-context snippets with `annotate-snippets` (caret
 //! underline, rule title, severity coloring, and fix hints). `Concise` is the
-//! stable compact one-liner `path:line:col: severity[rule] message`, and `Json`
-//! serializes the diagnostics directly.
+//! stable compact one-liner `path:line:col: severity[rule] message`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
@@ -20,7 +19,6 @@ use crate::text::{LineIndex, LineStarts};
 pub enum OutputMode {
     Pretty,
     Concise,
-    Json,
 }
 
 /// How to render a run's findings. `use_color` selects ANSI-styled versus plain
@@ -61,9 +59,6 @@ pub fn render_findings(
     source_for: &dyn Fn(Option<&Path>) -> Option<String>,
 ) -> String {
     match options.mode {
-        OutputMode::Json => {
-            serde_json::to_string_pretty(diagnostics).unwrap_or_else(|_| "[]".to_string())
-        }
         OutputMode::Concise => render_concise(diagnostics, source_for),
         OutputMode::Pretty => render_pretty(diagnostics, options, source_for),
     }

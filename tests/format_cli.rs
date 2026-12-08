@@ -62,7 +62,7 @@ fn check_prints_the_diff_by_default() {
 
     let output = run(dir.path(), &["format", "--check", "input.jl"]);
 
-    assert!(!output.status.success(), "unformatted file should exit 1");
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
         stdout.contains("would reformat"),
@@ -72,6 +72,16 @@ fn check_prints_the_diff_by_default() {
         stdout.contains("-y  =  2") && stdout.contains("+y = 2"),
         "expected both diff sides, got:\n{stdout}"
     );
+}
+
+#[test]
+fn check_reports_execution_errors_with_status_two() {
+    let dir = sandbox();
+    let output = run(dir.path(), &["format", "--check", "input.jl", "missing.jl"]);
+
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("missing.jl"));
 }
 
 #[test]
@@ -178,7 +188,7 @@ fn safe_config_applies_to_stdin_and_no_config_bypasses_it() {
     let dir = sandbox();
     std::fs::write(dir.path().join("fatou.toml"), "[format]\nsafe = true\n").unwrap();
     let output = run_stdin(dir.path(), &["format", "-"], Some("function f("));
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
     assert!(output.stdout.is_empty());
     assert!(
         String::from_utf8(output.stderr)
@@ -235,6 +245,63 @@ fn lint_checks_files_containing_standalone_colons_with_trailing_spaces() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(stderr.contains("nothing-comparison"), "{stderr}");
     assert!(!stderr.contains("parse-error"), "{stderr}");
+}
+
+#[test]
+fn lint_json_reports_execution_errors_as_objects() {
+    let dir = sandbox();
+
+    for (args, message) in [
+        (vec!["lint", "--output", "json", "missing.jl"], "missing.jl"),
+        (
+            vec!["lint", "--output", "json", "-"],
+            "cannot read from stdin",
+        ),
+        (
+            vec![
+                "lint",
+                "--output",
+                "json",
+                "--config",
+                "missing.toml",
+                "input.jl",
+            ],
+            "missing.toml",
+        ),
+    ] {
+        let output = run(dir.path(), &args);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let error: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(
+            error["error"].as_str().unwrap().contains(message),
+            "{error}"
+        );
+        assert!(String::from_utf8_lossy(&output.stderr).contains(message));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn lint_json_reports_non_utf8_diagnostic_paths_as_serialization_errors() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let dir = sandbox();
+    let path = dir.path().join(OsStr::from_bytes(b"bad-\xff.jl"));
+    std::fs::write(path, "function f(").unwrap();
+
+    for args in [
+        vec!["lint", "--output", "json", "."],
+        vec!["lint", "--output", "json", "--fix", "."],
+    ] {
+        let output = run(dir.path(), &args);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let error: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let message = error["error"].as_str().unwrap();
+        assert!(message.contains("serialize lint diagnostics"), "{error}");
+        assert!(message.contains("UTF-8"), "{error}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains(message));
+    }
 }
 
 #[test]
