@@ -15,7 +15,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 fatou-formatter = { path = "../fatou-formatter" }
 fatou-parser = { path = "../fatou-parser" }
-wasm-bindgen = "0.2.129"
+wasm-bindgen = "0.2.130"
 
 # The bundled wasm-opt executable cannot run on NixOS.
 [package.metadata.wasm-pack.profile.release]
