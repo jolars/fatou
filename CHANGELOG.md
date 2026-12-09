@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+This is the first stable release of Fatou. The major user-visible changes are, however, only relevant to the Rust APIs. For users of the command-line client and the language server, there are mostly only bug fixes and performance improvements.
+
 ## [0.28.0](https://github.com/jolars/fatou/compare/v0.27.0...v0.28.0) (2026-11-30)
 
 ### Features
