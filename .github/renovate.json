@@ -2,6 +2,10 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "enabledManagers": ["cargo", "github-actions", "npm"],
+  "npm": {
+    "minimumReleaseAge": "1 day",
+    "minimumReleaseAgePackageManagerSync": true
+  },
   "includePaths": [
     ".github/**",
     "Cargo.toml",
