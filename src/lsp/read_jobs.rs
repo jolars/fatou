@@ -1100,11 +1100,19 @@ fn run_read_single(
             position,
             sender,
         } => {
-            let locations = definition_via_db(&snapshot, &uri, &path, &text, position, encoding);
-            let _ = sender.send(Message::Response(Response::new_ok(
-                id,
-                goto_response(locations),
-            )));
+            // The fresh-parse fallback can still consult the workspace index.
+            let result = salsa::Cancelled::catch(std::panic::AssertUnwindSafe(|| {
+                definition_via_db(&snapshot, &uri, &path, &text, position, encoding)
+            }));
+            let response = match result {
+                Ok(locations) => Response::new_ok(id, goto_response(locations)),
+                Err(_) => Response::new_err(
+                    id,
+                    ErrorCode::ContentModified as i32,
+                    "definition lookup was interrupted by an update".into(),
+                ),
+            };
+            let _ = sender.send(Message::Response(response));
         }
         ReadJob::ProjectDefinition {
             id,
@@ -1481,6 +1489,52 @@ mod tests {
                 serde_json::json!({"contents":"new"})
             ]),
             serde_json::Value::Null
+        );
+    }
+
+    #[test]
+    fn cancelled_definition_with_package_lookup_gets_a_reply() {
+        use crate::lsp::cross_file::test_support::{member_path, workspace_db};
+        use salsa::Database;
+        use std::panic::AssertUnwindSafe;
+
+        let source = "greet()\n";
+        let path = member_path("a.jl");
+        let text = Arc::new(TextBuffer::new(source));
+        let (mut db, files) = workspace_db(&["greet"], &[("a.jl", source)]);
+        let file = files[0];
+        let (sender, receiver) = crossbeam_channel::unbounded();
+        let job = ReadJob::Definition {
+            id: 1.into(),
+            uri: super::super::uri::from_path(&path).unwrap(),
+            path,
+            text,
+            position: Position::new(0, 1),
+            sender: ReadReply::new(sender),
+        };
+        let snapshot = db.snapshot();
+        let contexts = job.contexts(&snapshot);
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                while salsa::Cancelled::catch(AssertUnwindSafe(|| snapshot.source_editions(file)))
+                    .is_ok()
+                {
+                    std::thread::yield_now();
+                }
+                run_read(snapshot, job, PositionEncoding::Utf16, contexts);
+            });
+            db.trigger_cancellation();
+        });
+        let Outbound::ReadReply {
+            message: Message::Response(response),
+            ..
+        } = receiver.try_recv().unwrap()
+        else {
+            panic!("expected response");
+        };
+        assert_eq!(
+            response.response_result.unwrap_err().code,
+            ErrorCode::ContentModified as i32
         );
     }
 

@@ -31,6 +31,7 @@ jobs:
       - name: Build
         run: cargo build --workspace --verbose
       - name: Test
+        timeout-minutes: 15
         run: cargo test --workspace --verbose
 
   msrv:

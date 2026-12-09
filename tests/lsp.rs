@@ -3839,11 +3839,30 @@ fn initialize_with_folders(client: &Connection, roots: &[&Uri]) -> serde_json::V
     result
 }
 
+#[test]
+#[should_panic(expected = "waiting for LSP response 42")]
+fn missing_lsp_response_times_out() {
+    let (_server, client) = Connection::memory();
+    recv_response_until(&client, RequestId::from(42), Instant::now());
+}
+
 /// Receive messages until the response with `id` arrives, skipping unrelated
 /// notifications and stale responses.
 fn recv_response(client: &Connection, id: RequestId) -> lsp_server::Response {
+    recv_response_until(client, id, Instant::now() + Duration::from_secs(10))
+}
+
+fn recv_response_until(
+    client: &Connection,
+    id: RequestId,
+    deadline: Instant,
+) -> lsp_server::Response {
     loop {
-        match client.receiver.recv().unwrap() {
+        match client
+            .receiver
+            .recv_deadline(deadline)
+            .unwrap_or_else(|error| panic!("waiting for LSP response {id}: {error}"))
+        {
             Message::Response(resp) if resp.id == id => return resp,
             Message::Response(_) | Message::Notification(_) => continue,
             other => panic!("unexpected message: {other:?}"),
@@ -5748,10 +5767,14 @@ fn poll_definition(
                 .unwrap(),
             }))
             .unwrap();
-        let resp = recv_response(client, RequestId::from(id));
-        let result = resp.result().expect("a definition result");
-        if !result.is_null() {
-            return serde_json::from_value(result).expect("a single location");
+        let resp = recv_response_until(client, RequestId::from(id), start + deadline);
+        match resp.response_result {
+            Ok(result) if !result.is_null() => {
+                return serde_json::from_value(result).expect("a single location");
+            }
+            Ok(_) => {}
+            Err(error) if error.code == lsp_server::ErrorCode::ContentModified as i32 => {}
+            Err(error) => panic!("definition request failed: {error:?}"),
         }
         assert!(
             start.elapsed() < deadline,
