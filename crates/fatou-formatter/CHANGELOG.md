@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.0](https://github.com/jolars/fatou/compare/fatou-formatter-v0.10.0...fatou-formatter-v1.0.0) (2026-12-09)
+
+### Breaking changes
+
+- **formatter:** narrow the supported formatting API ([`5251fea`](https://github.com/jolars/fatou/commit/5251fea21225d3628fbce5db95274345d8d9b700))
+- **formatter:** validate range formatting selections ([`1312367`](https://github.com/jolars/fatou/commit/131236788f40a386c2609daaff67738e49821202))
+
+### Features
+
+- **formatter:** add options builders and a CST integration module ([`8fefad2`](https://github.com/jolars/fatou/commit/8fefad2b9359373b009c0a543b92098932c1ace5))
+
+### Bug Fixes
+
+- **formatter:** narrow the supported formatting API ([`5251fea`](https://github.com/jolars/fatou/commit/5251fea21225d3628fbce5db95274345d8d9b700))
+- **formatter:** validate range formatting selections ([`1312367`](https://github.com/jolars/fatou/commit/131236788f40a386c2609daaff67738e49821202))
+
+### Dependencies
+
+- updated crates/fatou-parser to v1.0.0
+
 ## [0.10.0](https://github.com/jolars/fatou/compare/fatou-formatter-v0.9.0...fatou-formatter-v0.10.0) (2026-11-30)
 
 ### Features
