@@ -2,7 +2,7 @@
   "name": "fatou-docs",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "playground:wasm": "wasm-pack build ../crates/fatou-wasm --target web --release --out-dir ../../docs/src/public/playground/pkg -- --locked",
     "prepare:content": "node scripts/prepare-content.mjs",
