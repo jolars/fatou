@@ -13,3 +13,5 @@ minimumReleaseAgeExclude:
 # VitePress 1.x otherwise resolves an older Vite development server.
 overrides:
   vite: ^6.4.4
+  "cheerio-select>css-what": ^8.1.0
+  "css-select@5>css-what": ^8.1.0
