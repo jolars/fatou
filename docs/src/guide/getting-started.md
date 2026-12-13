@@ -69,9 +69,8 @@ ignore = ["unused-argument"]
 ```
 
 The CLI and language server use the same project configuration. See
-[Configuration](configuration.md) for common settings and discovery rules,
-including how to declare entry points for standalone scripts spread across
-included files.
+[Configuration](../reference/configuration.md) for common settings, discovery
+rules, and entry points for standalone scripts.
 
 ## Use Fatou in your workflow
 

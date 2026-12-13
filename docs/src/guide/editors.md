@@ -80,8 +80,7 @@ To use a shared `fatou.toml` outside your projects, add this to your user
 Run **Fatou: Restart Server** after changing this setting or editing the shared
 file. Project configs take precedence, and the files are never merged. Use an
 absolute path; an unset or empty value uses the normal user config location. See
-the [configuration guide](configuration.md#resolution-order) for the full
-resolution order and error behavior.
+[where Fatou looks for a config](../reference/configuration.md#where-fatou-looks-for-a-config).
 
 ### Using only some features
 
@@ -104,7 +103,7 @@ server. For a formatter-only setup, turn off the other two:
 
 Turning off diagnostics also hides parse errors. To keep parse errors and
 disable only specific lint rules, configure [`[lint]` in
-`fatou.toml`](configuration.md#choosing-lint-rules) instead. Those settings
+`fatou.toml`](../reference/configuration.md#choosing-lint-rules). Those settings
 apply to every editor and the CLI.
 
 ## VSCodium and other Code OSS editors
@@ -268,7 +267,7 @@ let g:ale_julia_fatou_executable = '/opt/fatou/bin/fatou'
 ```
 
 This applies to both the linter and fixer. Configure project behavior through
-[`fatou.toml`](configuration.md). See `:help ale-julia-fatou` for ALE's
+[`fatou.toml`](../reference/configuration.md). See `:help ale-julia-fatou` for ALE's
 Fatou-specific options.
 
 ## Helix
@@ -317,8 +316,9 @@ VS Code extension does this automatically.
 ## Configuration
 
 Put shared formatting and lint settings in a `fatou.toml` at your project root.
-The editor and CLI use the same file. See [Configuration](configuration.md) for
-available settings and where Fatou looks for them.
+The editor and CLI use the same file. See
+[Configuration](../reference/configuration.md) for available settings and where
+Fatou looks for them.
 
 To keep settings in your editor instead, use the same schema as `fatou.toml`.
 For example, in Helix:
@@ -333,7 +333,7 @@ ignore = ["unused-binding"]
 
 A discovered config file takes precedence over editor settings and replaces them
 entirely. This also applies to a [global or `FATOU_CONFIG`
-file](configuration.md#resolution-order).
+file](../reference/configuration.md#resolution-order).
 
 For other LSP clients, send settings through `initializationOptions` or
 `workspace/didChangeConfiguration`, either directly or wrapped in a `"fatou"`

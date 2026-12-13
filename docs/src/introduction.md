@@ -19,8 +19,8 @@ installed dependencies. In your editor, it also checks `Project.toml` and
 `Manifest.toml` and helps you navigate dependencies.
 
 Share formatting settings and lint rules in
-[`fatou.toml`](guide/configuration.md), and use the same commands locally and in
-[CI](guide/integrations.md).
+[`fatou.toml`](reference/configuration.md) and use the same commands locally
+and in [CI](guide/integrations.md).
 
 ## Choose your setup {#quick-start}
 
@@ -44,12 +44,11 @@ package managers, source builds, and the dprint plugin.
   project.
 - [Formatting](guide/formatting.md) and [Linting](guide/linting.md): format
   code, choose checks, and apply fixes.
-- [Configuration](guide/configuration.md): share project settings in
+- [Configuration](reference/configuration.md): share project settings in
   `fatou.toml`.
 - [Language server](guide/language-server.md): use completion, navigation,
   refactoring, and dependency updates in your editor.
 - [Integrations](guide/integrations.md): run checks in CI or a pre-commit hook.
 
-For individual commands, settings, and diagnostics, see the [CLI
-reference](reference/cli.md), [Configuration
-reference](reference/configuration.md), and [Lint rules](reference/rules.md).
+For individual commands and diagnostics, see the [CLI
+reference](reference/cli.md) and [Lint rules](reference/rules.md).

@@ -22,7 +22,7 @@ const legacy = JSON.parse(
   readFileSync(resolve(docsRoot, "tests/legacy-routes.json"), "utf8"),
 );
 for (const [path, anchors] of Object.entries(legacy)) {
-  const $ = html.get(path);
+  const $ = html.get(redirects[path] ?? path);
   assert.ok($, `Missing legacy page: ${path}`);
   const ids = new Set(
     $("[id]")

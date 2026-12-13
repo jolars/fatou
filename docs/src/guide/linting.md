@@ -14,7 +14,7 @@ fatou lint .
 
 Directory walks honor `.gitignore` and the exclusions in `fatou.toml`.
 Explicitly named files are still checked unless you add `--force-exclude`. See
-[excluding files](configuration.md#excluding-files).
+[excluding files](../reference/configuration.md#excluding-files).
 
 Findings include a source location, rule ID, and explanation. Use the exit
 status to gate CI:
@@ -75,8 +75,8 @@ ignore = ["unused-argument"]
 
 `extend-select` adds rules while preserving the default selection. `select`
 replaces that selection, and `ignore` removes rules. See
-[Configuration](configuration.md#choosing-lint-rules) for severity overrides and
-rule-specific options.
+[Configuration](../reference/configuration.md#choosing-lint-rules) for
+severity overrides and rule-specific options.
 
 Rules that resolve names need project context. For standalone programs spread
 across included files, declare their entry points:
@@ -90,8 +90,8 @@ This enables undefined-name checking for the program and its static includes.
 Run `fatou lint .` to report findings throughout the discovered files; linting
 only the entry-point file uses includes as context but reports findings only in
 that file. See [checking standalone
-scripts](configuration.md#checking-standalone-scripts) for the limits of static
-analysis.
+scripts](../reference/configuration.md#checking-standalone-scripts) for the
+limits of static analysis.
 
 ## Apply fixes
 

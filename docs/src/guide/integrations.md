@@ -36,7 +36,7 @@ By default, the action runs `fatou format --check` and `fatou lint` from the
 repository root. It checks `.jl` files without changing them; formatting
 differences or lint findings fail the check. Directory walks honor `.gitignore`
 and the exclusions in `fatou.toml`. It uses the same [configuration
-discovery](configuration.md#resolution-order) as the CLI.
+discovery](../reference/configuration.md#resolution-order) as the CLI.
 
 The action's `@v1` tag selects the action version; the `version` input selects
 the Fatou CLI version. Keep the latter aligned with your pre-commit revision and
@@ -112,7 +112,7 @@ To check formatting without changing files, add `args: [--check]` to
 
 Both hooks pass `--force-exclude`, so `exclude` and `extend-exclude` in your
 `fatou.toml` apply even though pre-commit supplies filenames explicitly. See
-[excluding files](configuration.md#excluding-files) for details.
+[excluding files](../reference/configuration.md#excluding-files) for details.
 
 The `rev` selects the Fatou version: `v0.23.0` installs Fatou 0.23.0. Run
 `pre-commit autoupdate` to update configured hook revisions, then review and
@@ -190,7 +190,7 @@ The plugin reads its settings from dprint's configuration and does not load
 `fatou.toml`. If you also use the Fatou CLI or language server, keep the
 corresponding `[format]` settings in sync: `line-width`, `indent-width`, and
 `line-ending`. See [Fatou's formatting
-configuration](configuration.md#formatting).
+configuration](../reference/configuration.md#format).
 
 dprint controls file discovery through its top-level `includes` and `excludes`
 settings and `.gitignore`. Put exclusions for this workflow in `dprint.json`;

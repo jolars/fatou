@@ -1,22 +1,154 @@
-# Configuration reference
+# Configuration
 
-This page lists the keys accepted in `fatou.toml`. All keys are optional.
-Omitted keys use their defaults; unknown keys are rejected with an error.
+<span id="configuration-reference"></span>
 
-`FATOU_CONFIG` and global config files use this same schema. For a task-oriented
-walkthrough, including [configuration
-resolution](../guide/configuration.md#resolution-order) and [user-wide
-defaults](../guide/configuration.md#user-wide-defaults), see the [configuration
-guide](../guide/configuration.md). A machine-readable [JSON
-Schema](https://fatou.dev/fatou.schema.json) is also available for editor
-completion and validation.
+Fatou is configured with a TOML file named `fatou.toml`. Every key is optional,
+so a config only needs to mention what you want to change from the defaults.
+Unknown keys are rejected with an error, which means a typo never silently falls
+back to a default.
 
-## Extending another config
+Configure the [dprint plugin](../guide/integrations.md#configuration) through the
+`fatou` object in `dprint.json`.
+
+This project config excludes vendored files, sets the formatting line width,
+and disables one lint rule.
+
+```toml
+exclude = ["vendored/"]
+
+[format]
+line-width = 100
+
+[lint]
+ignore = ["unused-argument"]
+```
+
+## Editor support
+
+Fatou publishes a [JSON Schema](https://json-schema.org/) for `fatou.toml`, so
+editors with TOML support can offer key and value completion, inline
+documentation, and validation while you edit the configuration.
+
+Use <https://fatou.dev/fatou.schema.json> as the schema URL.
+
+The schema is generated from the same configuration types Fatou uses at runtime
+and checked for drift in the test suite.
+
+### VS Code and Even Better TOML
+
+With the [Even Better
+TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml)
+extension installed, add this association to your user or workspace
+`settings.json`:
+
+```jsonc
+{
+  "evenBetterToml.schema.associations": {
+    "^(.*/)?fatou\\.toml$": "https://fatou.dev/fatou.schema.json"
+  }
+}
+```
+
+### Inline schema directive
+
+Editors that recognize Taplo's schema directive can select the schema from the
+configuration file itself:
+
+```toml
+#:schema https://fatou.dev/fatou.schema.json
+```
+
+Other editors and language servers, including Helix, Neovim with `taplo-lsp`,
+Zed, and IntelliJ, can use the same URL through their TOML schema association
+settings.
+
+## Where Fatou looks for a config
+
+For a given file, Fatou walks up from the file's directory through its
+ancestors, and uses the first `fatou.toml` it finds. The usual layout is a
+single `fatou.toml` beside `.git` at the root of the project.
+
+The search stops at the repository root. See the full [resolution
+order](#resolution-order) below for discovery rules and fallback paths.
+
+### User-wide defaults
+
+Use a global config to share settings across projects. When Fatou finds no
+project `fatou.toml`, it looks in your user config directory, typically
+`~/.config/fatou/fatou.toml`.
+
+To use a config on a synced drive, set `FATOU_CONFIG` to its absolute path. A
+non-empty value shadows the global config entirely. An unset or empty value uses
+the normal user config location. Relative paths resolve from the process's
+working directory; use an absolute path in editor settings.
+
+In VS Code, add this to your user `settings.json`, then run **Fatou: Restart
+Server**:
+
+```json
+{
+  "fatou.serverEnv": {
+    "FATOU_CONFIG": "P:/Softwares/fatou.toml"
+  }
+}
+```
+
+Project configs take precedence over user-wide defaults.
+
+A missing or malformed config file makes the CLI fail. The language server logs
+a configuration warning in the Fatou output channel and uses editor settings or
+built-in defaults. Fix the file and restart the server to apply it.
+
+The language server uses the same discovery rules as the CLI. It watches project
+`fatou.toml` files and files reached through `extend`. An edit to the primary
+global or `FATOU_CONFIG` file is picked up when the server restarts.
+
+### Bypassing discovery
+
+On the command line, `--config <PATH>` loads an explicit file and skips
+discovery altogether, and `--no-config` ignores every file (project,
+`FATOU_CONFIG`, and global) and runs with the built-in defaults.
+
+### Resolution order
+
+Fatou uses the first source that applies:
+
+1. `--config <PATH>`, which loads that file and skips discovery.
+2. `--no-config`, which ignores every file and uses the built-in defaults.
+3. The nearest `fatou.toml`, found by walking up from the file's directory. The
+   walk stops at the repository root (the directory holding `.git`, whether a
+   directory or a file), inclusive. This also bounds worktrees and submodules. A
+   directory with no `.git` ancestor is walked to the filesystem root.
+4. `$FATOU_CONFIG`, when set and non-empty. A missing or malformed file here is
+   a configuration error.
+5. The first existing global user config in the platform's search order below.
+6. The built-in defaults.
+
+Fatou selects one source without merging it with the other fallbacks. A config
+inherits another file only through an explicit `extend`.
+
+Fatou checks the global config paths in this order.
+
+  | Platform | First                                       | Second                       | Third                                            |
+  | -------- | ------------------------------------------- | ---------------------------- | ------------------------------------------------ |
+  | Linux    | `$XDG_CONFIG_HOME/fatou/fatou.toml`, if set | `~/.config/fatou/fatou.toml` | —                                                |
+  | macOS    | `$XDG_CONFIG_HOME/fatou/fatou.toml`, if set | `~/.config/fatou/fatou.toml` | `~/Library/Application Support/fatou/fatou.toml` |
+  | Windows  | `$XDG_CONFIG_HOME/fatou/fatou.toml`, if set | `%APPDATA%/fatou/fatou.toml` | `~/.config/fatou/fatou.toml`                     |
+
+### Extending another config
+
+Use `extend` to inherit settings from a shared file and override individual
+keys. The example changes only the formatter's line width.
+
+```toml
+extend = "../shared/fatou.toml"
+
+[format]
+line-width = 100
+```
 
 `extend` resolves relative to the file that declares it. Absolute paths and `~/`
 paths also work. Missing files and inheritance cycles are configuration errors.
-See the [guide](../guide/configuration.md#extending-another-config) for a
-shared-config recipe.
 
 Sections merge key by key. Values in the extending file win, including lists
 such as `exclude`, `select`, and `ignore`. `extend-exclude` and `extend-select`
@@ -35,6 +167,8 @@ or global config. See [top-level keys](#top-level-keys) for exclusion behavior.
   | `exclude`        | array of strings | `[]`    | Patterns to exclude from file discovery.    |
   | `extend-exclude` | array of strings | `[]`    | Additional patterns, appended to `exclude`. |
 
+### Excluding files
+
 `exclude` and `extend-exclude` take gitignore-style patterns. `extend-exclude`
 adds to the `exclude` list. Patterns resolve relative to the directory
 containing the selected project or explicit config. For a `FATOU_CONFIG` or
@@ -42,15 +176,12 @@ global config, they resolve relative to the working directory on the command
 line or the document's directory in the language server, rather than the config
 file's own directory.
 
-See [Extending another config](#extending-another-config) for path resolution
-and merge behavior for `extend`.
-
 Files named explicitly on the command line are processed even when they match a
 pattern, unless `--force-exclude` is passed. Extra patterns can be added per run
 with `--exclude` on `fatou format` and `fatou lint`.
 
 ```toml
-exclude = ["vendored/"]
+# Keep inherited exclusions and skip this file too.
 extend-exclude = ["generated.jl"]
 ```
 
@@ -61,20 +192,23 @@ extend-exclude = ["generated.jl"]
   | `entry-points`        | array of strings | Conventional files below | Replace the script entry points. |
   | `extend-entry-points` | array of strings | `[]`                     | Add script entry points.         |
 
+### Checking standalone scripts
+
 The default `entry-points` list contains `test/runtests.jl`, `docs/make.jl`, and
 `deps/build.jl`. Fatou discovers these files relative to Julia projects above
 the lint target or open document, stopping at the repository boundary. Missing
 default files are ignored. Setting `entry-points` replaces the default list;
 `entry-points = []` disables it. `extend-entry-points` adds paths to either the
-defaults or an explicit replacement list.
+defaults or an explicit replacement list. Fatou does not infer benchmark files
+or other include-graph roots.
 
 Configured paths can be literal files or globs, relative to the containing
 configuration file. Globs such as `scripts/**/*.jl` expand to Julia files, honor
 `.gitignore`, and contribute no files when unmatched. Invalid globs and missing
 explicit literal paths are errors. Paths remain relative to the configuration
 file when using `--config`, `FATOU_CONFIG`, or a global config. Duplicate paths
-are ignored. Entry points must be configured in a file, rather than through
-editor settings.
+are ignored. Set entry points in `fatou.toml`. Explicit paths also work for
+scripts outside a Julia package.
 
 ```toml
 [project]
@@ -89,9 +223,18 @@ defaults; `ignore = ["undefined-name"]` disables the rule.
 Configuring entry points does not add files to the lint targets. Included files
 can contribute definitions even when excluded from diagnostic reporting. Dynamic
 includes or dependencies that cannot be analyzed can prevent undefined-name
-checking. See the [configuration
-guide](../guide/configuration.md#checking-standalone-scripts) for examples and
-limitations.
+checking. Fatou reports missing includes as errors and can emit
+`analysis-incomplete` notices when it lacks information to check a program.
+
+If `main.jl` includes `settings.jl` and `worker.jl`, functions in `worker.jl` can
+use globals defined in `settings.jl`. Separate entry points do not share
+globals, even when they include the same helper file. Findings identify the
+entry point and module where the name is undefined.
+
+Run `fatou lint .` to check the discovered Julia files. Running
+`fatou lint scripts/main.jl` reports findings only in that file. Its includes
+still supply resolution context. The language server also uses unsaved changes
+in included files.
 
 ## `[julia]`
 
@@ -117,30 +260,67 @@ version = "1.6"
 
 ## Julia syntax editions
 
-Syntax editions are Julia project metadata, separate from the runtime range
-above. They do not add a key to `fatou.toml`.
+<span id="choosing-a-syntax-edition"></span>
 
-  | Source context             | Selection order                                                               | Default                  |
-  | -------------------------- | ----------------------------------------------------------------------------- | ------------------------ |
-  | Package source             | Owning `Project.toml` `[syntax].julia_version`, then minimum `[compat].julia` | 1.13                     |
-  | Script                     | Active project's `[syntax].julia_version`, then minimum `[compat].julia`      | Latest supported edition |
-  | Manifest dependency        | Matching dependency entry's `syntax.julia_version`                            | 1.13                     |
-  | Standalone source or stdin | `--syntax-edition` when supplied                                              | Latest supported edition |
+Julia's syntax edition controls which grammar Fatou parses. Declare it in
+`Project.toml` alongside the runtime range used for compatibility linting.
 
-Supported editions are **1.13, 1.14, and 1.15**. Project and manifest versions
-normalize to the greatest supported edition at or below the given version,
-clamped to the supported range. The top-level manifest `julia_version` never
-selects source grammar.
+```toml
+[compat]
+julia = "1.6"
 
-`--syntax-edition {1.13,1.14,1.15}` overrides source edition selection for
-`parse`, `format`, `lint`, and `debug format`. It leaves runtime compatibility
-checking unchanged. Dependencies keep their own recorded editions.
+[syntax]
+julia_version = "1.14"
+```
 
-See [Choosing a syntax
-edition](../guide/configuration.md#choosing-a-syntax-edition) for examples,
-include-context behavior, and unsaved editor metadata.
+Fatou supports editions **1.13, 1.14, and 1.15**.
+
+| Source context             | Selection order                                                             | Default                  |
+| -------------------------- | --------------------------------------------------------------------------- | ------------------------ |
+| Package source             | Owning project's `[syntax].julia_version`, then minimum `[compat].julia`      | 1.13                     |
+| Script                     | Active project's `[syntax].julia_version`, then minimum `[compat].julia`      | Latest supported edition |
+| Manifest dependency        | Matching dependency entry's `syntax.julia_version`                          | 1.13                     |
+| Standalone source or stdin | No project metadata                                                         | Latest supported edition |
+
+Versions below 1.13 select 1.13. Other versions select the greatest supported
+edition no newer than that version, capped at 1.15. Patch versions do not change
+the edition. Fatou finds the active Julia project for a script through
+`JULIA_PROJECT` or project discovery.
+
+A manifest dependency uses its own `syntax.julia_version` field, defaulting to
+1.13 when absent. The manifest's top-level `julia_version` describes the runtime
+and never selects a syntax edition. Fatou reads this metadata statically.
+
+Use `--syntax-edition` for a command-local override. Dependencies keep their
+recorded editions.
+
+```sh
+fatou format --safe --syntax-edition 1.13 src/Example.jl
+fatou lint --syntax-edition 1.14 src/Example.jl
+fatou parse --syntax-edition 1.14 --to sexpr src/Example.jl
+fatou debug format --syntax-edition 1.14 src/Example.jl
+```
+
+The flag accepts only supported editions. Use `--julia-version` or
+`[julia].version` to set the runtime range for compatibility checks.
+
+Use `fatou parse --to sexpr` for parser debugging. Its output can change between
+Fatou releases even when you select an explicit syntax edition.
+
+Includes inherit the loading program's edition, even across project boundaries.
+When several programs include the same file, Fatou analyzes every context and
+combines diagnostics. Formatting and fixes require agreement across those
+contexts and valid output in every edition.
+
+The language server honors unsaved project and manifest edits immediately.
+Malformed metadata selects the role's default edition for analysis and reports
+an error. Fatou withholds source rewrites until the metadata is valid or a CLI
+override supplies a certain edition. Tokens, folding, and the document outline
+use the owning package's context first, then configured entry-point order.
 
 ## `[format]`
+
+<span id="formatting"></span>
 
   | Key            | Type    | Default  | Description                                                |
   | -------------- | ------- | -------- | ---------------------------------------------------------- |
@@ -167,11 +347,14 @@ even when the config sets `safe = false`.
 - `crlf`: always `\r\n` (Windows).
 - `native`: `\n` on Unix, `\r\n` on Windows.
 
+This config allows longer lines, uses Unix line endings, and verifies the
+formatted result.
+
 ```toml
 [format]
-line-width = 92
-indent-width = 4
-line-ending = "auto"
+line-width = 100
+line-ending = "lf"
+safe = true
 ```
 
 > **Deprecation**: the snake_case keys `line_width` and `indent_width` are still
@@ -188,9 +371,11 @@ line-ending = "auto"
   | `severity`      | table            | `{}`    | Per-rule severity overrides.                                  |
   | `rules`         | table            | `{}`    | Per-rule option tables.                                       |
 
-By default most rules run; the [rule reference](rules.md) lists the opt-in rules
-and all available rule IDs. An unrecognized ID in `select`, `extend-select`,
-`ignore`, or `severity` is a warning, not an error.
+### Choosing lint rules
+
+Most rules run by default. See [Lint rules](rules.md) for all rule IDs and
+which rules are opt-in. Fatou warns about unrecognized IDs in `select`,
+`extend-select`, `ignore`, or `severity`.
 
 Fatou starts with the defaults, or `select` when set, adds `extend-select`, and
 then removes rules in `ignore`. Repeated IDs do not run a rule more than once.
@@ -210,6 +395,9 @@ An explicit `select` replaces all of these context-dependent defaults.
 `"error"`, `"warning"`, `"info"`, or `"hint"`. Rules not listed keep their
 default severity.
 
+This config adds `undefined-name` to the defaults, sets its severity to
+`error`, and disables `unused-binding`.
+
 ```toml
 [lint]
 extend-select = ["undefined-name"]
@@ -220,6 +408,8 @@ undefined-name = "error"
 ```
 
 ## `[lint.rules.<id>]`
+
+<span id="tuning-a-rule"></span>
 
 Configure rule options in a table named after the rule ID. Only rules with
 options accept a table. Unknown rule IDs or option keys in these tables are

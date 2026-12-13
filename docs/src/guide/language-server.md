@@ -42,8 +42,8 @@ suppressions as described in [Linting](linting.md).
 Files in a workspace package also receive project-aware checks, including
 `undefined-name` and `call-arity`. Your lint selection and `ignore` settings
 still apply. For standalone scripts that span several files, [declare their
-entry points](configuration.md#checking-standalone-scripts) to enable analysis
-across their includes.
+entry points](../reference/configuration.md#checking-standalone-scripts) to
+enable analysis across their includes.
 
 ## Rename symbols, files, and packages
 
@@ -163,5 +163,5 @@ Completion after a dot currently covers module members, such as names under
 `LinearAlgebra.`. It does not infer an arbitrary value's type to suggest fields
 or methods.
 
-See the [project configuration reference](../reference/configuration.md#project)
+See the [project settings](../reference/configuration.md#project)
 for analysis limits and how Fatou reports incomplete analysis.

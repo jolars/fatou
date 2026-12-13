@@ -4,4 +4,4 @@ description: Release notes for Fatou, including new features, bug fixes, and
 editLink: false
 ---
 
-<!--@include: ../../CHANGELOG.md-->
+<!--@include: ../../../CHANGELOG.md-->

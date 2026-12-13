@@ -79,8 +79,8 @@ checks, and preservation verification, and
 [Linting](https://fatou.dev/guide/linting.html) for rule selection, fixes, and
 suppressions.
 
-Put shared settings in `fatou.toml`; the [configuration
-guide](https://fatou.dev/guide/configuration.html) explains setup and discovery.
+Put shared settings in `fatou.toml`. For setup and discovery, see
+[Configuration](https://fatou.dev/reference/configuration.html).
 
 ## Editor Integration
 

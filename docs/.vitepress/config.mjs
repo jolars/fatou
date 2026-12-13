@@ -123,12 +123,10 @@ export default defineConfig({
         ["Overview", "introduction"],
         ["Getting started", "guide/getting-started"],
         ["Installation", "installation"],
-        ["Changelog", "changelog"],
       ]),
       group("Guide", [
         ["Formatting", "guide/formatting"],
         ["Linting", "guide/linting"],
-        ["Configuration", "guide/configuration"],
         ["Editor setup", "guide/editors"],
         ["Language server", "guide/language-server"],
         ["Integrations", "guide/integrations"],
@@ -137,10 +135,13 @@ export default defineConfig({
       ]),
       group("Reference", [
         ["CLI reference", "reference/cli"],
-        ["Configuration reference", "reference/configuration"],
+        ["Configuration", "reference/configuration"],
         ["Lint rules", "reference/rules"],
       ]),
-      group("Development", [["Contributing", "development/contributing"]]),
+      group("Development", [
+        ["Contributing", "development/contributing"],
+        ["Changelog", "development/changelog"],
+      ]),
     ],
     search: { provider: "local" },
     socialLinks: [{ icon: "github", link: repository }],

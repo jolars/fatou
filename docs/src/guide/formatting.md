@@ -21,7 +21,7 @@ fatou format .
 You can pass several paths in one invocation. Directory walks honor `.gitignore`
 and the exclusions in `fatou.toml`. Explicitly named files are still processed
 unless you add `--force-exclude`; see [excluding
-files](configuration.md#excluding-files).
+files](../reference/configuration.md#excluding-files).
 
 ## Check without writing
 
@@ -81,10 +81,9 @@ line-width = 100
 indent-width = 4
 ```
 
-For a single run, use `fatou format --line-width 100 src/example.jl`. The
-[configuration guide](configuration.md#formatting) explains how to choose a
-style, and the [configuration reference](../reference/configuration.md) lists
-all options and defaults.
+For a single run, use `fatou format --line-width 100 src/example.jl`. See
+[formatting settings](../reference/configuration.md#format) for all options and
+defaults.
 
 To apply lint fixes before formatting, follow the [fix-and-format
 workflow](linting.md#apply-fixes).

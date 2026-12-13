@@ -68,23 +68,29 @@ test("keeps HTML, downloads, and missing pages on the assets binding", async () 
 });
 
 test("redirects legacy routes while preserving queries and fragments", async () => {
-  for (const path of ["/getting-started.html", "/comparison/formatters.html"]) {
+  for (const [path, target, fragment] of [
+    ["/getting-started.html", "/guide/getting-started.html", "#installation"],
+    ["/comparison/formatters.html", "/guide/comparison.html", "#formatters"],
+    [
+      "/guide/configuration.html",
+      "/reference/configuration.html",
+      "#resolution-order",
+    ],
+    ["/guide/configuration.md", "/reference/configuration.md", ""],
+    ["/changelog.html", "/development/changelog.html", "#_1-0-0-2026-12-09"],
+    ["/changelog.md", "/development/changelog.md", ""],
+  ]) {
     const response = await worker.fetch(
-      new Request(`https://fatou.dev${path}?from=old#installation`),
+      new Request(`https://fatou.dev${path}?from=old${fragment}`),
       assets(() => {
         throw Error("unexpected asset lookup");
       }),
     );
     assert.equal(response.status, 301);
     const destination = new URL(response.headers.get("Location"));
-    assert.equal(
-      destination.pathname,
-      path.startsWith("/comparison")
-        ? "/guide/comparison.html"
-        : "/guide/getting-started.html",
-    );
+    assert.equal(destination.pathname, target);
     assert.equal(destination.search, "?from=old");
-    assert.equal(destination.hash, "#installation");
+    assert.equal(destination.hash, fragment);
   }
 });
 

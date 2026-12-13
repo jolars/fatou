@@ -358,8 +358,8 @@ LSP resolves configuration consistently.
   hyphen is an inclusive range, and commas form unions. `parse_compat` needs
   only the union's outer floor and ceiling.
 
-Schema changes require config discovery tests and updates to both
-`docs/src/guide/configuration.md` and `docs/src/reference/configuration.md`.
+Schema changes require config discovery tests and updates to
+`docs/src/reference/configuration.md`.
 Regenerate `fatou.schema.json` with
 `UPDATE_EXPECTED=1 cargo test config_schema`, review the diff, and run
 `cargo test config_schema`; the schema gate is generated from the actual raw
