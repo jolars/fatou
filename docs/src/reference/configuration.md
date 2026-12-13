@@ -7,11 +7,11 @@ so a config only needs to mention what you want to change from the defaults.
 Unknown keys are rejected with an error, which means a typo never silently falls
 back to a default.
 
-Configure the [dprint plugin](../guide/integrations.md#configuration) through the
-`fatou` object in `dprint.json`.
+Configure the [dprint plugin](../guide/integrations.md#configuration) through
+the `fatou` object in `dprint.json`.
 
-This project config excludes vendored files, sets the formatting line width,
-and disables one lint rule.
+This project config excludes vendored files, sets the formatting line width, and
+disables one lint rule.
 
 ```toml
 exclude = ["vendored/"]
@@ -226,8 +226,8 @@ includes or dependencies that cannot be analyzed can prevent undefined-name
 checking. Fatou reports missing includes as errors and can emit
 `analysis-incomplete` notices when it lacks information to check a program.
 
-If `main.jl` includes `settings.jl` and `worker.jl`, functions in `worker.jl` can
-use globals defined in `settings.jl`. Separate entry points do not share
+If `main.jl` includes `settings.jl` and `worker.jl`, functions in `worker.jl`
+can use globals defined in `settings.jl`. Separate entry points do not share
 globals, even when they include the same helper file. Findings identify the
 entry point and module where the name is undefined.
 
@@ -275,12 +275,12 @@ julia_version = "1.14"
 
 Fatou supports editions **1.13, 1.14, and 1.15**.
 
-| Source context             | Selection order                                                             | Default                  |
-| -------------------------- | --------------------------------------------------------------------------- | ------------------------ |
-| Package source             | Owning project's `[syntax].julia_version`, then minimum `[compat].julia`      | 1.13                     |
-| Script                     | Active project's `[syntax].julia_version`, then minimum `[compat].julia`      | Latest supported edition |
-| Manifest dependency        | Matching dependency entry's `syntax.julia_version`                          | 1.13                     |
-| Standalone source or stdin | No project metadata                                                         | Latest supported edition |
+  | Source context             | Selection order                                                          | Default                  |
+  | -------------------------- | ------------------------------------------------------------------------ | ------------------------ |
+  | Package source             | Owning project's `[syntax].julia_version`, then minimum `[compat].julia` | 1.13                     |
+  | Script                     | Active project's `[syntax].julia_version`, then minimum `[compat].julia` | Latest supported edition |
+  | Manifest dependency        | Matching dependency entry's `syntax.julia_version`                       | 1.13                     |
+  | Standalone source or stdin | No project metadata                                                      | Latest supported edition |
 
 Versions below 1.13 select 1.13. Other versions select the greatest supported
 edition no newer than that version, capped at 1.15. Patch versions do not change
@@ -373,8 +373,8 @@ safe = true
 
 ### Choosing lint rules
 
-Most rules run by default. See [Lint rules](rules.md) for all rule IDs and
-which rules are opt-in. Fatou warns about unrecognized IDs in `select`,
+Most rules run by default. See [Lint rules](rules.md) for all rule IDs and which
+rules are opt-in. Fatou warns about unrecognized IDs in `select`,
 `extend-select`, `ignore`, or `severity`.
 
 Fatou starts with the defaults, or `select` when set, adds `extend-select`, and
@@ -395,8 +395,8 @@ An explicit `select` replaces all of these context-dependent defaults.
 `"error"`, `"warning"`, `"info"`, or `"hint"`. Rules not listed keep their
 default severity.
 
-This config adds `undefined-name` to the defaults, sets its severity to
-`error`, and disables `unused-binding`.
+This config adds `undefined-name` to the defaults, sets its severity to `error`,
+and disables `unused-binding`.
 
 ```toml
 [lint]

@@ -19,8 +19,8 @@ installed dependencies. In your editor, it also checks `Project.toml` and
 `Manifest.toml` and helps you navigate dependencies.
 
 Share formatting settings and lint rules in
-[`fatou.toml`](reference/configuration.md) and use the same commands locally
-and in [CI](guide/integrations.md).
+[`fatou.toml`](reference/configuration.md) and use the same commands locally and
+in [CI](guide/integrations.md).
 
 ## Choose your setup {#quick-start}
 

@@ -163,5 +163,5 @@ Completion after a dot currently covers module members, such as names under
 `LinearAlgebra.`. It does not infer an arbitrary value's type to suggest fields
 or methods.
 
-See the [project settings](../reference/configuration.md#project)
-for analysis limits and how Fatou reports incomplete analysis.
+See the [project settings](../reference/configuration.md#project) for analysis
+limits and how Fatou reports incomplete analysis.

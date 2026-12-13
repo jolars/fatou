@@ -75,8 +75,8 @@ ignore = ["unused-argument"]
 
 `extend-select` adds rules while preserving the default selection. `select`
 replaces that selection, and `ignore` removes rules. See
-[Configuration](../reference/configuration.md#choosing-lint-rules) for
-severity overrides and rule-specific options.
+[Configuration](../reference/configuration.md#choosing-lint-rules) for severity
+overrides and rule-specific options.
 
 Rules that resolve names need project context. For standalone programs spread
 across included files, declare their entry points:

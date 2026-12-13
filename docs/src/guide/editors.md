@@ -80,7 +80,8 @@ To use a shared `fatou.toml` outside your projects, add this to your user
 Run **Fatou: Restart Server** after changing this setting or editing the shared
 file. Project configs take precedence, and the files are never merged. Use an
 absolute path; an unset or empty value uses the normal user config location. See
-[where Fatou looks for a config](../reference/configuration.md#where-fatou-looks-for-a-config).
+[where Fatou looks for a
+config](../reference/configuration.md#where-fatou-looks-for-a-config).
 
 ### Using only some features
 
@@ -267,8 +268,8 @@ let g:ale_julia_fatou_executable = '/opt/fatou/bin/fatou'
 ```
 
 This applies to both the linter and fixer. Configure project behavior through
-[`fatou.toml`](../reference/configuration.md). See `:help ale-julia-fatou` for ALE's
-Fatou-specific options.
+[`fatou.toml`](../reference/configuration.md). See `:help ale-julia-fatou` for
+ALE's Fatou-specific options.
 
 ## Helix
 
