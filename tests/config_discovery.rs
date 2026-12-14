@@ -599,9 +599,9 @@ fn parse_uses_named_stdin_for_config_discovery() {
     let root = sandbox.path();
     std::fs::create_dir(root.join("nested")).unwrap();
     std::fs::write(root.join("fatou.toml"), "[").unwrap();
-    let config = root.join("nested/fatou.toml");
+    let config = root.join("nested").join("fatou.toml");
     // Parse consumes project settings without compiling format and lint excludes.
-    std::fs::write(&config, "exclude = ['\\']\n").unwrap();
+    std::fs::write(&config, "exclude = ['[z-a]']\n").unwrap();
 
     let args = [
         "parse",

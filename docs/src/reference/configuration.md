@@ -70,10 +70,10 @@ single `fatou.toml` beside `.git` at the root of the project. Both CLI file
 arguments and files found during a recursive run use this per-file lookup, as
 does the language server.
 
-When formatting standard input, Fatou starts from the working directory.
-Supply `--stdin-file-path <PATH>` to `fatou format` or `fatou parse` to start
-from that file's directory. Fatou reads the source from stdin, and the supplied
-path can point to a file that has yet to be saved.
+When formatting standard input, Fatou starts from the working directory. Supply
+`--stdin-file-path <PATH>` to `fatou format` or `fatou parse` to start from that
+file's directory. Fatou reads the source from stdin, and the supplied path can
+point to a file that has yet to be saved.
 
 The search stops at the repository root. See the full [resolution
 order](#resolution-order) below for discovery rules and fallback paths.
