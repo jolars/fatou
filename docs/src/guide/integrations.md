@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: jolars/fatou-action@v1
         with:
-          version: v0.23.0
+          version: v1.0.0
 ```
 
 By default, the action runs `fatou format --check` and `fatou lint` from the
@@ -58,7 +58,7 @@ For example, to check only formatting under `src/`:
 ```yaml
 - uses: jolars/fatou-action@v1
   with:
-    version: v0.23.0
+    version: v1.0.0
     path: src/
     lint: "false"
 ```
@@ -80,7 +80,7 @@ to your `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/jolars/fatou-pre-commit
-    rev: v0.23.0
+    rev: v1.0.0
     hooks:
       - id: fatou-lint
       - id: fatou-format
@@ -114,7 +114,7 @@ Both hooks pass `--force-exclude`, so `exclude` and `extend-exclude` in your
 `fatou.toml` apply even though pre-commit supplies filenames explicitly. See
 [excluding files](../reference/configuration.md#excluding-files) for details.
 
-The `rev` selects the Fatou version: `v0.23.0` installs Fatou 0.23.0. Run
+The `rev` selects the Fatou version: `v1.0.0` installs Fatou 1.0.0. Run
 `pre-commit autoupdate` to update configured hook revisions, then review and
 commit the changes to `.pre-commit-config.yaml`.
 
