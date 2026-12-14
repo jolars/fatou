@@ -1,7 +1,7 @@
 {
-  "version": "1.15.0-DEV.1150",
-  "commit": "69ce1f6a7e7e33c1b1748131a32e3184b8a18ff2",
+  "version": "1.15.0-DEV.1268",
+  "commit": "d1be4fee1021f5e7810d42df475908c70c66d438",
   "platform": "x86_64-linux-gnu",
-  "url": "https://julialangnightlies-s3.julialang.org/bin/linux/x86_64/1.15/julia-69ce1f6a7e-linux-x86_64.tar.gz",
-  "sha256": "5815027c54259e3b0b7ab80e651d2164889a90b865270eded336e16f41f3e5ad"
+  "url": "https://julialangnightlies-s3.julialang.org/bin/linux/x86_64/1.15/julia-d1be4fee10-linux-x86_64.tar.gz",
+  "sha256": "85ccc8cb80b47a48969eaaeda49508be38cd12314912539ea2f0da630bad6429"
 }
