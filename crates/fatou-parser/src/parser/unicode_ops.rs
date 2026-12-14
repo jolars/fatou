@@ -1,7 +1,7 @@
 //! Single-codepoint Unicode operators and their precedence tiers.
 //!
-//! Generated from JuliaSyntax's lexer (julia_version=1.15.0-DEV.1150 juliasyntax_version=2.0.0-DEV).
-//! Julia and JuliaSyntax commit: 69ce1f6a7e7e33c1b1748131a32e3184b8a18ff2.
+//! Generated from JuliaSyntax's lexer (julia_version=1.15.0-DEV.1268 juliasyntax_version=2.0.0-DEV).
+//! Julia and JuliaSyntax commit: d1be4fee1021f5e7810d42df475908c70c66d438.
 //! Every entry is a non-ASCII operator start character, classified by the
 //! `is_prec_*` predicates on its token. The table is sorted by code point so
 //! [`unicode_op_kind`] can binary-search it. Regenerate with
