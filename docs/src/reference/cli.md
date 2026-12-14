@@ -44,6 +44,10 @@ Parse and display the CST for debugging
 
 ### Options
 
+- **`--stdin-file-path <PATH>`**
+
+  Use this file's location to resolve settings when reading stdin
+
 - **`--syntax-edition <EDITION>`**
 
   Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source project metadata independently of the supported runtime range
@@ -78,6 +82,10 @@ Format `.jl` files
   Input file(s) or director(ies). Pass `-` for stdin, also read when paths are omitted and stdin is not a terminal
 
 ### Options
+
+- **`--stdin-file-path <PATH>`**
+
+  Use this file's location to resolve settings when reading stdin
 
 - **`--syntax-edition <EDITION>`**
 

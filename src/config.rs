@@ -540,18 +540,15 @@ impl Config {
         no_config: bool,
         anchor: &Path,
     ) -> Result<(Self, ConfigSource, Vec<String>), ConfigError> {
-        Self::resolve_with_fallbacks(
-            explicit,
-            no_config,
-            anchor,
-            env_config_path().as_deref(),
-            global_config_path().as_deref(),
-        )
+        let source = ConfigSource::for_directory(explicit, no_config, anchor);
+        let (config, warnings) = source.load()?;
+        Ok((config, source, warnings))
     }
 
     /// [`resolve`](Self::resolve) with the env and global fallback paths
     /// injected, so tests can exercise them without touching the real
     /// environment or home directory.
+    #[cfg(test)]
     fn resolve_with_fallbacks(
         explicit: Option<&Path>,
         no_config: bool,
@@ -559,32 +556,15 @@ impl Config {
         env: Option<&Path>,
         global: Option<&Path>,
     ) -> Result<(Self, ConfigSource, Vec<String>), ConfigError> {
-        if no_config {
-            return Ok((Self::default(), ConfigSource::None, Vec::new()));
-        }
-        if let Some(path) = explicit {
-            let (config, warnings) = Self::load(path)?;
-            return Ok((config, ConfigSource::Explicit(path.to_path_buf()), warnings));
-        }
-        if let Some(path) = discover(anchor) {
-            let (config, warnings) = Self::load(&path)?;
-            return Ok((config, ConfigSource::Discovered(path), warnings));
-        }
-        // A set `$FATOU_CONFIG` shadows the global config entirely, and a
-        // missing or broken file is a hard error rather than a fall-through:
-        // it is the config that would apply, and silently ignoring it would
-        // hide a typo'd path indefinitely.
-        if let Some(path) = env {
-            let (config, warnings) = Self::load(path)?;
-            return Ok((config, ConfigSource::Env(path.to_path_buf()), warnings));
-        }
-        // Same rationale: a broken global config is a hard error, not a silent
-        // fall-through to built-in defaults.
-        if let Some(path) = global {
-            let (config, warnings) = Self::load(path)?;
-            return Ok((config, ConfigSource::Global(path.to_path_buf()), warnings));
-        }
-        Ok((Self::default(), ConfigSource::None, Vec::new()))
+        let source = ConfigSource::select(
+            explicit,
+            no_config,
+            anchor,
+            || env.map(Path::to_path_buf),
+            || global.map(Path::to_path_buf),
+        );
+        let (config, warnings) = source.load()?;
+        Ok((config, source, warnings))
     }
 
     /// Build the file-discovery [`ExcludeFilter`] from this config's `exclude`
@@ -799,7 +779,7 @@ fn discover(anchor: &Path) -> Option<PathBuf> {
 /// anchors them at its own directory, while the env and global configs have no
 /// project location and anchor at the caller's directory instead (see
 /// [`exclude_root`](Self::exclude_root)).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ConfigSource {
     /// Loaded from an explicit `--config <path>`.
     Explicit(PathBuf),
@@ -816,6 +796,45 @@ pub enum ConfigSource {
 }
 
 impl ConfigSource {
+    pub fn for_directory(explicit: Option<&Path>, no_config: bool, anchor: &Path) -> Self {
+        Self::select(
+            explicit,
+            no_config,
+            anchor,
+            env_config_path,
+            global_config_path,
+        )
+    }
+
+    fn select(
+        explicit: Option<&Path>,
+        no_config: bool,
+        anchor: &Path,
+        env: impl FnOnce() -> Option<PathBuf>,
+        global: impl FnOnce() -> Option<PathBuf>,
+    ) -> Self {
+        if no_config {
+            Self::None
+        } else if let Some(path) = explicit {
+            Self::Explicit(path.to_path_buf())
+        } else if let Some(path) = discover(anchor) {
+            Self::Discovered(path)
+        } else if let Some(path) = env() {
+            Self::Env(path)
+        } else if let Some(path) = global() {
+            Self::Global(path)
+        } else {
+            Self::None
+        }
+    }
+
+    pub fn load(&self) -> Result<(Config, Vec<String>), ConfigError> {
+        match self.path() {
+            Some(path) => Config::load(path),
+            None => Ok((Config::default(), Vec::new())),
+        }
+    }
+
     /// Path of the resolved config file, if any.
     pub fn path(&self) -> Option<&Path> {
         match self {

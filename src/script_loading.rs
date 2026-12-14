@@ -18,6 +18,13 @@ pub fn analyze_with_edition(
     edition: Option<crate::parser::SyntaxEdition>,
 ) -> Result<ScriptAnalysis, String> {
     let catalog = load_contexts(entries, &BTreeMap::new(), edition);
+    analyze_contexts(entries, &catalog)
+}
+
+pub fn analyze_contexts(
+    entries: &[PathBuf],
+    catalog: &crate::parse_context::ContextCatalog,
+) -> Result<ScriptAnalysis, String> {
     let sources = &catalog.sources;
     for entry in entries {
         if let Some(Err(error)) = sources.get(&normalize_path(entry)) {
@@ -27,7 +34,7 @@ pub fn analyze_with_edition(
             ));
         }
     }
-    Ok(ScriptAnalysis::from_catalog(entries, &catalog))
+    Ok(ScriptAnalysis::from_catalog(entries, catalog))
 }
 
 /// Load only the include closure. Open buffers override disk, including files

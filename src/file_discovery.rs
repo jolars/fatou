@@ -140,7 +140,7 @@ impl ExcludeFilter {
         }
     }
 
-    fn is_excluded(&self, path: &Path, is_dir: bool) -> bool {
+    pub(crate) fn is_excluded(&self, path: &Path, is_dir: bool) -> bool {
         match &self.matcher {
             Some(matcher) => matcher.matched(path, is_dir).is_ignore(),
             None => false,
@@ -157,6 +157,22 @@ pub fn collect_julia_files(
     paths: &[PathBuf],
     exclude: &ExcludeFilter,
 ) -> Result<Vec<PathBuf>, FileDiscoveryError> {
+    let exclude = exclude.clone();
+    collect_julia_files_filtered(paths, move |path, is_dir, explicit| {
+        if explicit {
+            is_dir || !exclude.force_excludes(path)
+        } else {
+            !exclude.is_excluded(path, is_dir)
+        }
+    })
+}
+
+/// The callback sees explicit paths and entries visited inside a directory or
+/// glob. Rejecting a directory prunes its contents.
+pub fn collect_julia_files_filtered(
+    paths: &[PathBuf],
+    include: impl Fn(&Path, bool, bool) -> bool + Clone + Send + Sync + 'static,
+) -> Result<Vec<PathBuf>, FileDiscoveryError> {
     let mut files = Vec::new();
 
     for path in paths {
@@ -164,7 +180,7 @@ pub fn collect_julia_files(
             // The force check runs before the extension check so that an
             // excluded non-Julia file (as a runner like pre-commit may stage)
             // is silently skipped rather than a hard error.
-            if exclude.force_excludes(path) {
+            if !include(path, false, true) {
                 continue;
             }
             if !is_julia_file(path) {
@@ -175,12 +191,14 @@ pub fn collect_julia_files(
         }
 
         if path.is_dir() {
-            walk_julia_files(path, None, exclude, &mut files)?;
+            if include(path, true, true) {
+                walk_julia_files(path, None, &include, &mut files)?;
+            }
             continue;
         }
 
         if let Some(pattern) = path.to_str().filter(|p| has_glob_meta(p)) {
-            collect_glob(pattern, exclude, &mut files, false)?;
+            collect_glob(pattern, &include, &mut files, false)?;
             continue;
         }
 
@@ -206,7 +224,7 @@ pub(crate) fn expand_entry_point_glob(path: &Path) -> Result<Vec<PathBuf>, FileD
         return Ok(vec![path.to_path_buf()]);
     };
     let mut files = Vec::new();
-    collect_glob(pattern, &ExcludeFilter::default(), &mut files, true)?;
+    collect_glob(pattern, &|_, _, _| true, &mut files, true)?;
     Ok(files)
 }
 
@@ -215,7 +233,7 @@ pub(crate) fn expand_entry_point_glob(path: &Path) -> Result<Vec<PathBuf>, FileD
 /// every discovered file is tested against the full pattern.
 fn collect_glob(
     pattern: &str,
-    exclude: &ExcludeFilter,
+    include: &(impl Fn(&Path, bool, bool) -> bool + Clone + Send + Sync + 'static),
     files: &mut Vec<PathBuf>,
     allow_missing_root: bool,
 ) -> Result<(), FileDiscoveryError> {
@@ -232,7 +250,10 @@ fn collect_glob(
     if allow_missing_root && !base.exists() {
         return Ok(());
     }
-    walk_julia_files(&base, Some(&matcher), exclude, files)
+    if !include(&base, true, true) {
+        return Ok(());
+    }
+    walk_julia_files(&base, Some(&matcher), include, files)
 }
 
 /// Walk `root` with `.gitignore` semantics, pushing every `.jl` file that also
@@ -240,7 +261,7 @@ fn collect_glob(
 fn walk_julia_files(
     root: &Path,
     matcher: Option<&globset::GlobMatcher>,
-    exclude: &ExcludeFilter,
+    include: &(impl Fn(&Path, bool, bool) -> bool + Clone + Send + Sync + 'static),
     files: &mut Vec<PathBuf>,
 ) -> Result<(), FileDiscoveryError> {
     let mut builder = WalkBuilder::new(root);
@@ -249,10 +270,17 @@ fn walk_julia_files(
     // Prune excluded entries during the walk so a matched directory (e.g.
     // `deps/`) is never descended into, matching gitignore semantics. The
     // filter is cloned into the `'static` closure.
-    let filter = exclude.clone();
+    let include = include.clone();
+    let glob = matcher.cloned();
     builder.filter_entry(move |entry| {
+        let path = entry.path();
         let is_dir = entry.file_type().is_some_and(|ft| ft.is_dir());
-        !filter.is_excluded(entry.path(), is_dir)
+        (is_dir
+            || (is_julia_file(path)
+                && glob
+                    .as_ref()
+                    .is_none_or(|glob| glob.is_match(normalize(path)))))
+            && include(path, is_dir, false)
     });
     for entry in builder.build() {
         match entry {

@@ -66,7 +66,14 @@ settings.
 
 For a given file, Fatou walks up from the file's directory through its
 ancestors, and uses the first `fatou.toml` it finds. The usual layout is a
-single `fatou.toml` beside `.git` at the root of the project.
+single `fatou.toml` beside `.git` at the root of the project. Both CLI file
+arguments and files found during a recursive run use this per-file lookup, as
+does the language server.
+
+When formatting standard input, Fatou starts from the working directory.
+Supply `--stdin-file-path <PATH>` to `fatou format` or `fatou parse` to start
+from that file's directory. Fatou reads the source from stdin, and the supplied
+path can point to a file that has yet to be saved.
 
 The search stops at the repository root. See the full [resolution
 order](#resolution-order) below for discovery rules and fallback paths.
@@ -125,7 +132,10 @@ Fatou uses the first source that applies:
 6. The built-in defaults.
 
 Fatou selects one source without merging it with the other fallbacks. A config
-inherits another file only through an explicit `extend`.
+inherits another file only through an explicit `extend`. If a parent directory
+excludes a subtree, discovery skips that subtree before it reads any config
+inside it. Once the walk enters a directory with its own config, that config
+controls the files and directories below it.
 
 Fatou checks the global config paths in this order.
 

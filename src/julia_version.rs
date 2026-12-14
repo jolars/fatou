@@ -24,7 +24,7 @@ use std::str::FromStr;
 
 /// A Julia version, compared field by field. Missing trailing fields read as
 /// zero, so `1.6` orders as `1.6.0`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Version {
     pub major: u32,
     pub minor: u32,
@@ -118,7 +118,7 @@ fn parse_component(part: Option<&str>) -> Result<u32, ParseError> {
 /// A supported Julia version range: an inclusive floor and an optional
 /// (exclusive) ceiling. Only [`min`](Self::min) drives compat checks today; the
 /// ceiling is retained for future removed-syntax checks across a major bump.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct VersionRange {
     /// The lowest supported version — the floor a feature must not exceed.
     pub min: Version,

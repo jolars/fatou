@@ -71,6 +71,10 @@ pub enum Commands {
         /// and stdin is not a terminal.
         file: Option<PathBuf>,
 
+        /// Use this file's location to resolve settings when reading stdin.
+        #[arg(long, value_name = "PATH")]
+        stdin_file_path: Option<PathBuf>,
+
         /// Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source
         /// project metadata independently of the supported runtime range.
         #[arg(long, value_name = "EDITION")]
@@ -91,6 +95,10 @@ pub enum Commands {
         /// paths are omitted and stdin is not a terminal.
         #[arg(value_name = "PATH")]
         paths: Vec<PathBuf>,
+
+        /// Use this file's location to resolve settings when reading stdin.
+        #[arg(long, value_name = "PATH", conflicts_with = "check")]
+        stdin_file_path: Option<PathBuf>,
 
         /// Select Julia syntax edition 1.13, 1.14, or 1.15; overrides source
         /// project metadata independently of the supported runtime range.

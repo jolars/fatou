@@ -463,6 +463,203 @@ fn env_config_excludes_resolve_against_the_working_directory() {
     assert!(output.status.success(), "{}", stderr(&output));
 }
 
+#[test]
+fn nested_format_config_applies_to_files_walks_globs_and_lsp() {
+    let sandbox = Sandbox::new();
+    sandbox.write_config("fatou.toml", 120);
+    sandbox.write_config("nested/fatou.toml", 40);
+    let root = sandbox.path();
+    std::fs::write(root.join("nested/input.jl"), WIDE_CALL).unwrap();
+    for (cwd, input) in [
+        (root, "nested/input.jl"),
+        (root, "."),
+        (root, "**/*.jl"),
+        (&root.join("nested"), "input.jl"),
+    ] {
+        let output = sandbox.run(cwd, &[], &["format", "--check", input]);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .filter(|line| line.starts_with("would reformat "))
+                .count(),
+            1,
+        );
+    }
+
+    let output = sandbox.run(
+        root,
+        &[],
+        &["--config", "fatou.toml", "format", "--check", "."],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let output = sandbox.run(root, &[], &["--no-config", "format", "--check", "."]);
+    assert!(output.status.success(), "{output:?}");
+
+    let output = sandbox.run(root, &[], &["format", "."]);
+    assert!(output.status.success(), "{output:?}");
+    let formatted = std::fs::read_to_string(root.join("nested/input.jl")).unwrap();
+    assert_eq!(
+        formatted,
+        lsp_format_path(&sandbox, "", "nested/input.jl", WIDE_CALL).0,
+    );
+    assert_ne!(formatted, WIDE_CALL);
+    assert_eq!(
+        std::fs::read_to_string(root.join("input.jl")).unwrap(),
+        WIDE_CALL
+    );
+}
+
+#[test]
+fn glob_from_a_repo_does_not_load_config_above_it() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.write_repo("repo");
+    std::fs::write(sandbox.path().join("fatou.toml"), "[broken").unwrap();
+    let output = sandbox.run(&repo, &[], &["format", "--check", "**/*.jl"]);
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+fn nested_safe_config_preflights_the_whole_format_batch() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.path();
+    std::fs::create_dir(root.join("nested")).unwrap();
+    std::fs::write(root.join("nested/fatou.toml"), "[format]\nsafe = true\n").unwrap();
+    std::fs::write(root.join("input.jl"), "x=1\n").unwrap();
+    std::fs::write(root.join("nested/broken.jl"), "function f(").unwrap();
+    let output = sandbox.run(root, &[], &["format", "."]);
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(stderr(&output).contains("safe formatting verification failed"));
+    assert_eq!(
+        std::fs::read_to_string(root.join("input.jl")).unwrap(),
+        "x=1\n"
+    );
+}
+
+#[test]
+fn traversal_uses_local_excludes_after_the_parent_admits_a_directory() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.path();
+    std::fs::create_dir(root.join("nested")).unwrap();
+    std::fs::create_dir(root.join("pruned")).unwrap();
+    std::fs::write(root.join("fatou.toml"), "exclude = ['/pruned/']\n").unwrap();
+    std::fs::write(root.join("nested/fatou.toml"), "exclude = ['/skip.jl']\n").unwrap();
+    std::fs::write(root.join("pruned/fatou.toml"), "[broken").unwrap();
+    for path in ["nested/keep.jl", "nested/skip.jl", "pruned/input.jl"] {
+        std::fs::write(root.join(path), "x=1\n").unwrap();
+    }
+    let output = sandbox.run(root, &[], &["format", "."]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        std::fs::read_to_string(root.join("nested/keep.jl")).unwrap(),
+        "x = 1\n"
+    );
+    for path in ["nested/skip.jl", "pruned/input.jl"] {
+        assert_eq!(std::fs::read_to_string(root.join(path)).unwrap(), "x=1\n");
+    }
+    let output = sandbox.run(root, &[], &["format", "--check", "nested/skip.jl"]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let output = sandbox.run(
+        root,
+        &[],
+        &["format", "--check", "--force-exclude", "nested/skip.jl"],
+    );
+    assert!(output.status.success(), "{output:?}");
+}
+
+#[test]
+fn stdin_filepath_anchors_config_without_reading_the_file() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.path();
+    sandbox.write_config("fatou.toml", 120);
+    sandbox.write_config("nested/fatou.toml", 40);
+
+    for (args, unchanged) in [
+        (&["format", "-"][..], true),
+        (
+            &["format", "--stdin-file-path", "nested/new/unsaved.jl", "-"][..],
+            false,
+        ),
+    ] {
+        let input = std::fs::File::open(root.join("input.jl")).unwrap();
+        let output = sandbox
+            .command(root, &[], args)
+            .stdin(input)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.stdout == WIDE_CALL.as_bytes(), unchanged);
+        assert!(!root.join("nested/new/unsaved.jl").exists());
+    }
+}
+
+#[test]
+fn parse_uses_named_stdin_for_config_discovery() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.path();
+    std::fs::create_dir(root.join("nested")).unwrap();
+    std::fs::write(root.join("fatou.toml"), "[").unwrap();
+    let config = root.join("nested/fatou.toml");
+    // Parse consumes project settings without compiling format and lint excludes.
+    std::fs::write(&config, "exclude = ['\\']\n").unwrap();
+
+    let args = [
+        "parse",
+        "--verify",
+        "--stdin-file-path",
+        "nested/unsaved.jl",
+        "-",
+    ];
+    let command = || {
+        sandbox
+            .command(root, &[], &args)
+            .stdin(std::fs::File::open(root.join("input.jl")).unwrap())
+            .output()
+            .unwrap()
+    };
+    let output = command();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::write(&config, "[").unwrap();
+    let output = command();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(
+        stderr(&output).contains(&config.display().to_string()),
+        "{output:?}"
+    );
+}
+
+#[test]
+fn lint_and_fix_use_each_files_config() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.path();
+    std::fs::create_dir(root.join("nested")).unwrap();
+    std::fs::write(
+        root.join("fatou.toml"),
+        "[lint]\nselect = ['assignment-in-condition']\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("nested/fatou.toml"), "[lint]\nselect = []\n").unwrap();
+    let text = "if a = 1\n    a\nend\n";
+    for path in ["input.jl", "nested/input.jl"] {
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    let output = sandbox.run(root, &[], &["lint", "--output=json", "."]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let diagnostics: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0]["rule"], "assignment-in-condition");
+    let output = sandbox.run(root, &[], &["lint", "--fix", "."]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        std::fs::read_to_string(root.join("input.jl")).unwrap(),
+        text.replace(" = ", " == ")
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("nested/input.jl")).unwrap(),
+        text
+    );
+}
+
 struct LspProcess {
     child: Child,
     messages: Receiver<Message>,
@@ -669,25 +866,26 @@ fn lsp_script_entry_refreshes_pull_diagnostics_after_include_edits() {
 }
 
 fn lsp_format(sandbox: &Sandbox, env_config: &str) -> (String, Vec<Notification>) {
+    lsp_format_path(
+        sandbox,
+        env_config,
+        "input.jl",
+        "function f(x)\nreturn x\nend\n",
+    )
+}
+
+fn lsp_format_path(
+    sandbox: &Sandbox,
+    env_config: &str,
+    path: &str,
+    source: &str,
+) -> (String, Vec<Notification>) {
     let mut server = LspProcess::start(sandbox.command(
         sandbox.path(),
         &[("FATOU_CONFIG", env_config)],
         &["lsp"],
     ));
-    // Temp paths can contain spaces or a Windows drive prefix.
-    let path = sandbox.path().join("input.jl");
-    let path = path.to_str().unwrap().replace('\\', "/");
-    let slash = if path.starts_with('/') { "" } else { "/" };
-    let mut uri = format!("file://{slash}");
-    for byte in path.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' | b':' => {
-                uri.push(byte as char);
-            }
-            _ => uri.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    let source = "function f(x)\nreturn x\nend\n";
+    let uri = script_uri(&sandbox.path().join(path));
     server.send(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": {"capabilities": {}, "processId": null,
             "initializationOptions": {"format": {"indent-width": 8}}}}));

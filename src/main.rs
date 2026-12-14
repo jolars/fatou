@@ -1,11 +1,14 @@
+mod cli_config;
 #[path = "modules.rs"]
 mod modules;
 
 pub use modules::*;
 
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use clap::Parser;
 use rayon::prelude::*;
@@ -13,14 +16,16 @@ use rayon::prelude::*;
 use crate::cli::{
     Cli, ColorChoice, Commands, DebugChecksArg, DebugCommand, LintOutput, ParseFormat,
 };
-use crate::config::{Config, ConfigSource};
+use crate::cli_config::{CliConfig, ConfiguredFiles, files_by_entries};
+use crate::config::Config;
 use crate::debug::{
     CheckKind, DebugArtifacts, DebugFailure, build_debug_report, checks_label,
     run_debug_checks_with_options, sanitize_path_for_filename, write_debug_artifacts,
 };
-use crate::file_discovery::ExcludeFilter;
 use crate::formatter::FormatStyle;
-use crate::linter::{Diagnostic, LintStatus, OutputMode, RenderOptions};
+use crate::index::HarvestedLibrary;
+use crate::linter::check::{BatchRules, LintBatch};
+use crate::linter::{Diagnostic, OutputMode, ProjectContext, RenderOptions};
 use crate::parse_context::{ContextCatalog, EditionSelection, EditionSource, SourceContext};
 use crate::parser::{SyntaxEdition, parse_with_options, to_juliasyntax_sexpr_with_options};
 
@@ -51,20 +56,22 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.command {
         Commands::Parse {
             file,
+            stdin_file_path,
             verify,
             to,
             syntax_edition,
         } => run_parse(
             file,
+            stdin_file_path,
             cli.quiet,
             verify,
             to,
             syntax_edition.map(Into::into),
-            &cli.config,
-            cli.no_config,
+            CliConfig::new(cli.config, cli.no_config, Vec::new(), false)?,
         ),
         Commands::Format {
             paths,
+            stdin_file_path,
             syntax_edition,
             check,
             safe,
@@ -72,22 +79,17 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             indent_width,
             exclude,
             force_exclude,
-        } => {
-            let (config, source) = load_config(&cli.config, cli.no_config)?;
-            let style = style_with_overrides(&config, line_width, indent_width);
-            let filter = resolve_exclude_filter(&config, &source, &exclude, force_exclude)?;
-            let entries = resolved_entries(&config, &source, &paths)?;
-            run_format(
-                paths,
-                check,
-                safe || config.format.safe,
-                style,
-                &filter,
-                cli.quiet,
-                syntax_edition.map(Into::into),
-                &entries,
-            )
-        }
+        } => run_format(
+            &paths,
+            stdin_file_path.as_deref(),
+            check,
+            safe,
+            line_width,
+            indent_width,
+            cli.quiet,
+            syntax_edition.map(Into::into),
+            CliConfig::new(cli.config, cli.no_config, exclude, force_exclude)?,
+        ),
         Commands::Lint {
             paths,
             syntax_edition,
@@ -97,41 +99,16 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             force_exclude,
             julia_version,
             output,
-        } => {
-            let (config, source) = load_config(&cli.config, cli.no_config)?;
-            let filter = resolve_exclude_filter(&config, &source, &exclude, force_exclude)?;
-            let anchor = std::env::current_dir().map_err(|e| e.to_string())?;
-            let julia_target = resolve_julia_target(julia_version.as_deref(), &config, &anchor);
-            let mut entries = Vec::new();
-            for path in &paths {
-                let path = anchor.join(path);
-                let directory = if path.is_dir() {
-                    path.as_path()
-                } else {
-                    path.parent().unwrap_or(&anchor)
-                };
-                entries.extend(
-                    config
-                        .project
-                        .resolved_entry_points(&source, directory)
-                        .map_err(|err| err.to_string())?,
-                );
-            }
-            let mut seen = std::collections::BTreeSet::new();
-            entries.retain(|entry| seen.insert(entry.clone()));
-            run_lint(
-                paths,
-                output,
-                fix,
-                unsafe_fixes,
-                cli.color,
-                &config,
-                &entries,
-                &filter,
-                julia_target,
-                syntax_edition.map(Into::into),
-            )
-        }
+        } => run_lint(
+            &paths,
+            output,
+            fix,
+            unsafe_fixes,
+            cli.color,
+            julia_version.as_deref(),
+            syntax_edition.map(Into::into),
+            CliConfig::new(cli.config, cli.no_config, exclude, force_exclude)?,
+        ),
         Commands::Lsp => crate::lsp::run()
             .map(|()| ExitCode::SUCCESS)
             .map_err(|err| err.to_string()),
@@ -145,23 +122,16 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 dump_passes,
                 exclude,
                 force_exclude,
-            } => {
-                let (config, source) = load_config(&cli.config, cli.no_config)?;
-                let style = style_with_overrides(&config, None, None);
-                let filter = resolve_exclude_filter(&config, &source, &exclude, force_exclude)?;
-                let entries = resolved_entries(&config, &source, &paths)?;
-                run_debug_format(
-                    &paths,
-                    checks,
-                    report,
-                    dump_dir.as_deref(),
-                    dump_passes,
-                    style,
-                    &filter,
-                    syntax_edition.map(Into::into),
-                    &entries,
-                )
-            }
+            } => run_debug_format(
+                &paths,
+                checks,
+                report,
+                dump_dir.as_deref(),
+                dump_passes,
+                syntax_edition.map(Into::into),
+                CliConfig::new(cli.config, cli.no_config, exclude, force_exclude)?,
+                force_exclude,
+            ),
         },
     }
 }
@@ -176,32 +146,36 @@ fn run_debug_format(
     report: bool,
     dump_dir: Option<&Path>,
     dump_passes: bool,
-    style: FormatStyle,
-    exclude: &ExcludeFilter,
     syntax_edition: Option<SyntaxEdition>,
-    entry_points: &[PathBuf],
+    config: CliConfig,
+    force_exclude: bool,
 ) -> Result<ExitCode, String> {
     if paths.is_empty() {
         eprintln!("fatou: debug format requires at least one file or directory");
         return Ok(ExitCode::from(2));
     }
-    let files =
-        crate::file_discovery::collect_julia_files(paths, exclude).map_err(|e| e.to_string())?;
-    if files.is_empty() {
-        if exclude.force() {
+    let groups = config.discover(paths)?;
+    let catalogs = format_catalogs(&groups, syntax_edition);
+    let targets = format_targets(&groups, &catalogs, false, None, None);
+    if targets.is_empty() {
+        if force_exclude {
             return Ok(ExitCode::SUCCESS);
         }
         return Err("no .jl files found under the provided input paths".to_string());
     }
 
-    let catalog =
-        ContextCatalog::discover(&files, entry_points, &Default::default(), syntax_edition);
     // Checks are pure functions of the file content, so they parallelize like
     // `run_format`; the order-preserving collect keeps output and report
     // numbering deterministic.
-    let outcomes: Vec<(String, Result<DebugArtifacts, String>)> = files
+    let outcomes: Vec<(String, Result<DebugArtifacts, String>)> = targets
         .par_iter()
-        .map(|path| {
+        .map(|target| {
+            let FormatTarget {
+                path,
+                style,
+                catalog,
+                ..
+            } = *target;
             let label = path.display().to_string();
             let outcome = match std::fs::read_to_string(path) {
                 Ok(content) => {
@@ -394,35 +368,30 @@ fn inputs_or_exit<'a>(paths: &'a [PathBuf], subcommand: &str, missing: &str) -> 
 
 fn run_parse(
     file: Option<PathBuf>,
+    stdin_file_path: Option<PathBuf>,
     quiet: bool,
     verify: bool,
     to: ParseFormat,
     syntax_edition: Option<SyntaxEdition>,
-    config_path: &Option<PathBuf>,
-    no_config: bool,
+    mut config: CliConfig,
 ) -> Result<ExitCode, String> {
     // Clap caps `parse` at one positional, so the slice holds at most one path.
-    let file = match inputs_or_exit(file.as_slice(), "parse", PARSE_MISSING_INPUT) {
+    let file = match configured_inputs(
+        file.as_slice(),
+        stdin_file_path.as_deref(),
+        "parse",
+        PARSE_MISSING_INPUT,
+    ) {
         Inputs::Stdin => None,
         Inputs::Paths(paths) => Some(paths[0].as_path()),
     };
     let text = read_source(file)?;
-    let selections = if let Some(path) = file.filter(|_| syntax_edition.is_none()) {
-        let (config, source) = load_config(config_path, no_config)?;
-        let entries = resolved_entries(&config, &source, &[path.to_path_buf()])?;
-        let path = crate::incremental::normalize_path(path);
-        let buffers =
-            std::collections::BTreeMap::from([(path.clone(), std::sync::Arc::from(text.as_str()))]);
-        let catalog = ContextCatalog::discover(
-            std::slice::from_ref(&path),
-            &entries,
-            &buffers,
-            syntax_edition,
-        );
-        catalog.selections(&path).to_vec()
-    } else {
-        standalone_selections(syntax_edition)
-    };
+    let selections = input_selections(
+        &mut config,
+        file.or(stdin_file_path.as_deref()),
+        &text,
+        syntax_edition,
+    )?;
     let options = selections
         .first()
         .map(|(_, selection)| selection.options)
@@ -470,18 +439,108 @@ fn run_parse(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// A virtual path may describe stdin, but a disk input already has its own path.
+fn configured_inputs<'a>(
+    paths: &'a [PathBuf],
+    stdin_file_path: Option<&Path>,
+    subcommand: &str,
+    missing: &str,
+) -> Inputs<'a> {
+    if stdin_file_path.is_some() {
+        if paths.is_empty() || (paths.len() == 1 && is_stdin_path(&paths[0])) {
+            return Inputs::Stdin;
+        }
+        usage_error(
+            subcommand,
+            clap::error::ErrorKind::ArgumentConflict,
+            "`--stdin-file-path` cannot be combined with file or directory inputs",
+        );
+    }
+    inputs_or_exit(paths, subcommand, missing)
+}
+
+fn input_selections(
+    config: &mut CliConfig,
+    path: Option<&Path>,
+    text: &str,
+    edition: Option<SyntaxEdition>,
+) -> Result<Vec<(SourceContext, EditionSelection)>, String> {
+    if edition.is_some() {
+        return Ok(standalone_selections(edition));
+    }
+    let Some(path) = path else {
+        return Ok(standalone_selections(edition));
+    };
+    let (config, source) = config.for_file(Some(path))?;
+    let path = crate::incremental::normalize_path(path);
+    let directory = path.parent().unwrap_or(&path);
+    let entries = config
+        .project
+        .resolved_entry_points(&source, directory)
+        .map_err(|error| error.to_string())?;
+    let buffers = BTreeMap::from([(path.clone(), std::sync::Arc::from(text))]);
+    let catalog =
+        ContextCatalog::discover(std::slice::from_ref(&path), &entries, &buffers, edition);
+    Ok(catalog.selections(&path).to_vec())
+}
+
+struct FormatTarget<'a> {
+    path: &'a Path,
+    style: FormatStyle,
+    safe: bool,
+    catalog: &'a ContextCatalog,
+}
+
+fn format_catalogs(
+    groups: &[ConfiguredFiles],
+    edition: Option<SyntaxEdition>,
+) -> BTreeMap<&[PathBuf], ContextCatalog> {
+    files_by_entries(groups)
+        .into_iter()
+        .map(|(entries, paths)| {
+            (
+                entries,
+                ContextCatalog::discover(&paths, entries, &Default::default(), edition),
+            )
+        })
+        .collect()
+}
+
+fn format_targets<'a>(
+    groups: &'a [ConfiguredFiles],
+    catalogs: &'a BTreeMap<&[PathBuf], ContextCatalog>,
+    safe: bool,
+    line_width: Option<u32>,
+    indent_width: Option<u32>,
+) -> Vec<FormatTarget<'a>> {
+    let mut targets = Vec::new();
+    for group in groups {
+        let catalog = &catalogs[group.entries.as_slice()];
+        let style = style_with_overrides(&group.config, line_width, indent_width);
+        targets.extend(group.files.iter().map(|path| FormatTarget {
+            path,
+            style,
+            safe: safe || group.config.format.safe,
+            catalog,
+        }));
+    }
+    targets.sort_by_key(|target| target.path);
+    targets
+}
+
+#[allow(clippy::too_many_arguments)]
 fn run_format(
-    paths: Vec<PathBuf>,
+    paths: &[PathBuf],
+    stdin_file_path: Option<&Path>,
     check: bool,
     safe: bool,
-    style: FormatStyle,
-    exclude: &ExcludeFilter,
+    line_width: Option<u32>,
+    indent_width: Option<u32>,
     quiet: bool,
     syntax_edition: Option<SyntaxEdition>,
-    entry_points: &[PathBuf],
+    mut config: CliConfig,
 ) -> Result<ExitCode, String> {
-    // `--check` reports on files it leaves on disk, so stdin is not an input
-    // here: a diff has nowhere to point and there is nothing to reformat later.
+    // `--check` reports on files it leaves on disk.
     if check && (paths.is_empty() || paths.iter().any(|path| is_stdin_path(path))) {
         usage_error(
             "format",
@@ -490,15 +549,21 @@ fn run_format(
         );
     }
 
-    // No paths (or `-`): format stdin to stdout.
-    let paths = match inputs_or_exit(&paths, "format", FORMAT_MISSING_INPUT) {
+    let paths = match configured_inputs(paths, stdin_file_path, "format", FORMAT_MISSING_INPUT) {
         Inputs::Stdin => {
             let text = read_source(None)?;
+            let (settings, source) = config.for_file(stdin_file_path)?;
+            if config.excludes_stdin(stdin_file_path, &source)? {
+                print!("{text}");
+                return Ok(ExitCode::SUCCESS);
+            }
+            let selections = input_selections(&mut config, stdin_file_path, &text, syntax_edition)?;
+            let style = style_with_overrides(&settings, line_width, indent_width);
             let formatted = crate::parse_context::format_source(
                 &text,
                 style,
-                safe,
-                &standalone_selections(syntax_edition),
+                safe || settings.format.safe,
+                &selections,
             )?;
             print!("{formatted}");
             return Ok(ExitCode::SUCCESS);
@@ -506,106 +571,85 @@ fn run_format(
         Inputs::Paths(paths) => paths,
     };
 
-    let context_files = crate::file_discovery::collect_julia_files(paths, exclude)
-        .map_err(|error| error.to_string())?;
-    let catalog = ContextCatalog::discover(
-        &context_files,
-        entry_points,
-        &Default::default(),
-        syntax_edition,
-    );
-    if check {
-        let result =
-            formatter::check::check_paths_in_contexts(paths, style, exclude, safe, &catalog)
-                .map_err(|e| e.to_string())?;
-        let changed_count = result.changed.len();
-        if quiet {
-            for changed in &result.changed {
-                println!("would reformat {}", changed.path.display());
-            }
-            if changed_count > 0 {
-                println!(
-                    "{} of {} file(s) would be reformatted",
-                    changed_count, result.checked
-                );
-            }
-        } else {
-            // Diffing stays at the CLI edge and remains parallel. `collect`
-            // preserves discovery order, so output is deterministic.
-            let rendered: Vec<_> = result
-                .changed
-                .into_par_iter()
-                .map(formatter::ChangedFile::into_diff)
-                .collect();
-            for (path, diff) in rendered {
-                println!("would reformat {}", path.display());
-                print!("{diff}");
-            }
-        }
-        return Ok(if changed_count == 0 {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        });
-    }
-
-    let files =
-        crate::file_discovery::collect_julia_files(paths, exclude).map_err(|e| e.to_string())?;
-    if safe {
-        let outcomes: Vec<_> = files
+    let groups = config.discover(paths)?;
+    let catalogs = format_catalogs(&groups, syntax_edition);
+    let targets = format_targets(&groups, &catalogs, safe, line_width, indent_width);
+    let check_file = |target: &FormatTarget<'_>| {
+        formatter::check::check_file_in_context(
+            target.path,
+            target.style,
+            target.safe,
+            target.catalog,
+        )
+    };
+    if !check && !targets.iter().any(|target| target.safe) {
+        targets
             .par_iter()
-            .map(|path| {
-                let original = std::fs::read_to_string(path)
-                    .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-                let formatted = crate::parse_context::format_source(
-                    &original,
-                    style,
-                    true,
-                    catalog.selections(path),
-                )
-                .map_err(|e| format!("failed to format {}: {e}", path.display()))?;
-                Ok::<_, String>((path.clone(), (formatted != original).then_some(formatted)))
+            .try_for_each(|target| {
+                if let Some(changed) = check_file(target)? {
+                    changed.write()?;
+                }
+                Ok::<_, formatter::check::CheckError>(())
             })
-            .collect();
-        // No writes begin until every read, format, and verification completed.
-        let prepared = outcomes.into_iter().collect::<Result<Vec<_>, String>>()?;
-        prepared.into_par_iter().try_for_each(|(path, formatted)| {
-            if let Some(formatted) = formatted {
-                std::fs::write(&path, formatted)
-                    .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
-            }
-            Ok::<(), String>(())
-        })?;
+            .map_err(|error| error.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
-    files.par_iter().try_for_each(|path| {
-        let original = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let formatted =
-            crate::parse_context::format_source(&original, style, false, catalog.selections(path))
-                .map_err(|e| e.to_string())?;
-        if formatted != original {
-            std::fs::write(path, formatted).map_err(|e| e.to_string())?;
+
+    // If any target requests safe formatting, verify the batch before writing.
+    let changed = targets
+        .par_iter()
+        .map(check_file)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    let changed: Vec<_> = changed.into_iter().flatten().collect();
+    if !check {
+        changed
+            .into_par_iter()
+            .try_for_each(formatter::ChangedFile::write)
+            .map_err(|error| error.to_string())?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let changed_count = changed.len();
+    if quiet {
+        for changed in &changed {
+            println!("would reformat {}", changed.path.display());
         }
-        Ok::<(), String>(())
-    })?;
-    Ok(ExitCode::SUCCESS)
+        if changed_count > 0 {
+            println!(
+                "{changed_count} of {} file(s) would be reformatted",
+                targets.len()
+            );
+        }
+    } else {
+        let rendered: Vec<_> = changed
+            .into_par_iter()
+            .map(formatter::ChangedFile::into_diff)
+            .collect();
+        for (path, diff) in rendered {
+            println!("would reformat {}", path.display());
+            print!("{diff}");
+        }
+    }
+    Ok(if changed_count == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
 fn run_lint(
-    paths: Vec<PathBuf>,
+    paths: &[PathBuf],
     output: LintOutput,
     fix: bool,
     unsafe_fixes: bool,
     color: ColorChoice,
-    config: &Config,
-    entry_points: &[PathBuf],
-    exclude: &ExcludeFilter,
-    julia_target: Option<crate::julia_version::VersionRange>,
-    syntax_edition: Option<SyntaxEdition>,
+    julia_version: Option<&str>,
+    edition: Option<SyntaxEdition>,
+    config: CliConfig,
 ) -> Result<ExitCode, String> {
-    // `lint` has no stdin pipeline (findings are reported against a path), so
-    // `-` is rejected by name rather than walked into "path does not exist".
     if paths.iter().any(|path| is_stdin_path(path)) {
         let message = "`lint` cannot read from stdin; pass files or directories";
         if output == LintOutput::Json {
@@ -617,94 +661,240 @@ fn run_lint(
         return Err("lint requires at least one path".to_string());
     }
 
-    let scripts = if entry_points.is_empty() {
-        None
-    } else {
-        Some(crate::script_loading::analyze_with_edition(
-            entry_points,
-            syntax_edition,
-        )?)
-    };
+    let groups = config.discover(paths)?;
+    let rules = Arc::new(configure_lint_rules(&groups, julia_version, edition));
+    let library = rules
+        .values()
+        .any(|rules| rules.needs_project_resolution())
+        .then(|| harvest_project(paths, edition))
+        .flatten();
 
-    // A resolution-dependent rule resolves names across files: harvest the
-    // enclosing project so a sibling file's `using`/`import`, same-module
-    // globals, and documentation targets resolve exactly as in the language
-    // server.
-    let library = if wants_project_resolution(&config.lint) {
-        harvest_project(&paths, syntax_edition)
-    } else {
-        None
+    let by_entries = files_by_entries(&groups);
+    let load_batches = || {
+        by_entries
+            .iter()
+            .map(|(entries, files)| {
+                LintTargets::new(
+                    files,
+                    entries,
+                    library.as_ref(),
+                    Arc::clone(&rules),
+                    edition,
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()
     };
+    let mut batches = load_batches()?;
+
+    let mut applied = 0;
+    let mut changed_files = 0;
+    let mut reports = Vec::new();
     if fix || unsafe_fixes {
-        return run_lint_fix(
-            paths,
-            output,
-            unsafe_fixes,
-            color,
-            config,
-            exclude,
-            entry_points,
-            library.as_ref(),
-            julia_target,
-            syntax_edition,
-        );
+        let outcomes = batches
+            .iter()
+            .map(|batch| batch.fixes(unsafe_fixes))
+            .collect::<Result<Vec<_>, _>>()?;
+        for outcome in outcomes.into_iter().flatten() {
+            applied += outcome.applied;
+            if let Some(text) = outcome.output {
+                std::fs::write(outcome.path, text).map_err(|error| error.to_string())?;
+                changed_files += 1;
+            }
+            reports.push((outcome.path, outcome.remaining));
+        }
     }
-    let project = match (&scripts, &library) {
-        (Some(scripts), library) => linter::ProjectContext::Scripts {
-            library: library.as_ref(),
-            scripts,
-        },
-        (None, Some(lib)) => linter::ProjectContext::Harvested(lib),
-        (None, None) => linter::ProjectContext::SystemOnly,
-    };
 
-    let result = linter::check_paths_with_edition(
-        &paths,
-        &config.lint,
-        exclude,
-        julia_target,
-        project,
-        syntax_edition,
-    )
-    .map_err(|e| e.to_string())?;
-    warn_unknown_rules(&result.unknown_rules);
-
-    let diagnostics: Vec<_> = result
-        .reports
-        .iter()
-        .flat_map(|report| report.diagnostics.clone())
+    // Fixes can affect sibling files through project resolution or script
+    // includes. Rebuild the relevant views after all writes are complete.
+    let recheck = changed_files > 0
+        && (library.is_some() || by_entries.keys().any(|entries| !entries.is_empty()));
+    if recheck {
+        batches = load_batches()?;
+    }
+    if recheck || !(fix || unsafe_fixes) {
+        reports = batches
+            .iter()
+            .map(LintTargets::reports)
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
+            .collect();
+    }
+    reports.sort_by_key(|(path, _)| *path);
+    let checked = reports.len();
+    let diagnostics: Vec<_> = reports
+        .into_iter()
+        .flat_map(|(_, diagnostics)| diagnostics)
         .collect();
     emit_lint_diagnostics(&diagnostics, output, color)?;
 
-    let has_parse_errors = result
-        .reports
-        .iter()
-        .any(|report| matches!(report.status, LintStatus::ParseDiagnostics { .. }));
-    if result.total_findings > 0 || has_parse_errors {
-        Ok(ExitCode::FAILURE)
-    } else {
-        if diagnostics.iter().any(linter::Diagnostic::is_notice) {
-            eprintln!(
-                "checked {} file(s): no findings (analysis incomplete)",
-                result.checked_files
-            );
-        } else {
-            eprintln!("checked {} file(s): clean", result.checked_files);
-        }
-        Ok(ExitCode::SUCCESS)
+    if applied > 0 {
+        eprintln!("fixed {applied} issue(s) in {changed_files} file(s)");
     }
+    if diagnostics.iter().any(|diagnostic| !diagnostic.is_notice()) {
+        return Ok(ExitCode::FAILURE);
+    }
+    if !(fix || unsafe_fixes) {
+        if diagnostics.iter().any(Diagnostic::is_notice) {
+            eprintln!("checked {checked} file(s): no findings (analysis incomplete)");
+        } else {
+            eprintln!("checked {checked} file(s): clean");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
-/// Whether any effectively enabled rule needs project-wide name resolution.
-///
-/// Resolve the workspace defaults before discovering membership, so disabling
-/// a loose-file default cannot accidentally prevent package analysis. Script
-/// defaults are a subset of these rules, and explicit selections still win.
-fn wants_project_resolution(config: &crate::config::LintConfig) -> bool {
-    let (rules, _) = linter::ResolvedRules::resolve_for_workspace(config);
-    crate::linter::rules::RESOLUTION_RULES
-        .iter()
-        .any(|id| rules.enabled().contains(id))
+fn configure_lint_rules(
+    groups: &[ConfiguredFiles],
+    julia_version: Option<&str>,
+    edition: Option<SyntaxEdition>,
+) -> HashMap<PathBuf, Arc<BatchRules>> {
+    let explicit = julia_version.map(|spec| {
+        let range = crate::julia_version::parse_compat(spec).ok();
+        if range.is_none() {
+            eprintln!("warning: --julia-version `{spec}` is not a valid Julia version");
+        }
+        range
+    });
+    let mut unknown = BTreeSet::new();
+    let mut by_config = HashMap::new();
+    let mut by_directory = HashMap::new();
+    let mut rules = HashMap::new();
+    for group in groups {
+        for path in &group.files {
+            let path = crate::incremental::normalize_path(path);
+            let target = explicit.unwrap_or_else(|| {
+                group.config.julia.version.or_else(|| {
+                    let directory = path.parent().unwrap_or(&path);
+                    *by_directory
+                        .entry(directory.to_path_buf())
+                        .or_insert_with(|| crate::environment::discover_julia_target(directory))
+                })
+            });
+            let compiled = by_config
+                .entry((Arc::as_ptr(&group.config), target))
+                .or_insert_with(|| {
+                    let (rules, warnings) = BatchRules::new(&group.config.lint, target, edition);
+                    unknown.extend(warnings);
+                    Arc::new(rules)
+                });
+            rules.insert(path, Arc::clone(compiled));
+        }
+    }
+    for id in unknown {
+        eprintln!("warning: unknown rule `{id}` in select/extend-select/ignore/severity");
+    }
+    rules
+}
+
+struct LintTargets<'a> {
+    files: &'a [PathBuf],
+    entries: &'a [PathBuf],
+    library: Option<&'a HarvestedLibrary>,
+    batch: LintBatch,
+    scripts: Option<(ContextCatalog, crate::project::scripts::ScriptAnalysis)>,
+}
+
+struct FileFix<'a> {
+    path: &'a Path,
+    output: Option<String>,
+    applied: usize,
+    remaining: Vec<Diagnostic>,
+}
+
+impl<'a> LintTargets<'a> {
+    fn new(
+        files: &'a [PathBuf],
+        entries: &'a [PathBuf],
+        library: Option<&'a HarvestedLibrary>,
+        rules: Arc<HashMap<PathBuf, Arc<BatchRules>>>,
+        edition: Option<SyntaxEdition>,
+    ) -> Result<Self, String> {
+        let library = library.filter(|_| {
+            files.iter().any(|path| {
+                rules[&crate::incremental::normalize_path(path)].needs_project_resolution()
+            })
+        });
+        let scripts = if entries.is_empty() {
+            None
+        } else {
+            let catalog =
+                crate::script_loading::load_contexts(entries, &Default::default(), edition);
+            let scripts = crate::script_loading::analyze_contexts(entries, &catalog)?;
+            Some((catalog, scripts))
+        };
+        Ok(Self {
+            files,
+            entries,
+            library,
+            batch: LintBatch::configured(files, entries, library, rules, edition),
+            scripts,
+        })
+    }
+
+    fn project<'b>(
+        &'b self,
+        scripts: Option<&'b crate::project::scripts::ScriptAnalysis>,
+    ) -> ProjectContext<'b> {
+        match scripts {
+            Some(scripts) => ProjectContext::Scripts {
+                library: self.library,
+                scripts,
+            },
+            None => self
+                .library
+                .map_or(ProjectContext::SystemOnly, ProjectContext::Harvested),
+        }
+    }
+
+    fn reports(&self) -> Result<Vec<(&'a Path, Vec<Diagnostic>)>, String> {
+        let project = self.project(self.scripts.as_ref().map(|(_, scripts)| scripts));
+        self.files
+            .par_iter()
+            .map(|path| {
+                let text = self.batch.source(path).map_err(|error| error.to_string())?;
+                Ok((
+                    path.as_path(),
+                    self.batch.check(path, text, project).diagnostics,
+                ))
+            })
+            .collect()
+    }
+
+    fn fixes(&self, unsafe_fixes: bool) -> Result<Vec<FileFix<'a>>, String> {
+        self.files
+            .par_iter()
+            .map(|path| {
+                let original = self.batch.source(path).map_err(|error| error.to_string())?;
+                let outcome = linter::fix::fix_with(original, unsafe_fixes, |text| {
+                    let updated;
+                    let scripts = match &self.scripts {
+                        Some((_, scripts)) if text == original => Some(scripts),
+                        Some((catalog, _)) => {
+                            let mut catalog = catalog.clone();
+                            catalog.sources.insert(
+                                crate::incremental::normalize_path(path),
+                                Ok(Arc::from(text)),
+                            );
+                            updated = crate::project::scripts::ScriptAnalysis::from_catalog(
+                                self.entries,
+                                &catalog,
+                            );
+                            Some(&updated)
+                        }
+                        None => None,
+                    };
+                    self.batch.check(path, text, self.project(scripts))
+                });
+                Ok(FileFix {
+                    path,
+                    output: (outcome.output != original).then_some(outcome.output),
+                    applied: outcome.applied,
+                    remaining: outcome.remaining,
+                })
+            })
+            .collect()
+    }
 }
 
 /// Harvest the environment enclosing the lint targets — Base/Core/stdlib and
@@ -776,134 +966,6 @@ fn lint_anchor(paths: &[PathBuf]) -> PathBuf {
     std::path::absolute(&anchor).unwrap_or(anchor)
 }
 
-/// Apply fixes across every discovered file, writing changed files back, then
-/// report the remaining diagnostics. Exits non-zero if lint findings or parse
-/// errors remain; informational analysis notices do not fail the command.
-#[allow(clippy::too_many_arguments)]
-fn run_lint_fix(
-    paths: Vec<PathBuf>,
-    output: LintOutput,
-    unsafe_fixes: bool,
-    color: ColorChoice,
-    config: &Config,
-    exclude: &ExcludeFilter,
-    entry_points: &[PathBuf],
-    library: Option<&crate::index::HarvestedLibrary>,
-    julia_target: Option<crate::julia_version::VersionRange>,
-    syntax_edition: Option<SyntaxEdition>,
-) -> Result<ExitCode, String> {
-    let files =
-        crate::file_discovery::collect_julia_files(&paths, exclude).map_err(|e| e.to_string())?;
-    let script_context = (!entry_points.is_empty()).then(|| {
-        let catalog =
-            crate::script_loading::load_contexts(entry_points, &Default::default(), syntax_edition);
-        let scripts = crate::project::scripts::ScriptAnalysis::from_catalog(entry_points, &catalog);
-        (catalog, scripts)
-    });
-    let (batch, unknown_rules) = linter::check::LintBatch::new(
-        &files,
-        entry_points,
-        library,
-        &config.lint,
-        julia_target,
-        syntax_edition,
-    );
-    warn_unknown_rules(&unknown_rules);
-
-    // Analyze all candidates against the same batch before writing any of them.
-    let outcomes = files
-        .par_iter()
-        .map(|path| {
-            let original = batch.source(path).map_err(|error| error.to_string())?;
-            let outcome = linter::fix::fix_with(original, unsafe_fixes, |text| {
-                if let Some((script_catalog, scripts)) = &script_context {
-                    let updated;
-                    let scripts = if text == original {
-                        scripts
-                    } else {
-                        let mut catalog = script_catalog.clone();
-                        catalog.sources.insert(
-                            crate::incremental::normalize_path(path),
-                            Ok(std::sync::Arc::from(text)),
-                        );
-                        updated = crate::project::scripts::ScriptAnalysis::from_catalog(
-                            entry_points,
-                            &catalog,
-                        );
-                        &updated
-                    };
-                    batch.check(
-                        path,
-                        text,
-                        linter::ProjectContext::Scripts { library, scripts },
-                    )
-                } else {
-                    let project = library.map_or(
-                        linter::ProjectContext::SystemOnly,
-                        linter::ProjectContext::Harvested,
-                    );
-                    batch.check(path, text, project)
-                }
-            });
-            let output = (outcome.output != original).then_some(outcome.output);
-            Ok::<_, String>((output, outcome.applied, outcome.remaining))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-
-    let mut applied = 0usize;
-    let mut changed_files = 0usize;
-    let mut remaining = Vec::new();
-    for (path, (output, file_applied, file_remaining)) in files.iter().zip(outcomes) {
-        applied += file_applied;
-        if let Some(output) = output {
-            std::fs::write(path, output).map_err(|error| error.to_string())?;
-            changed_files += 1;
-        }
-        remaining.extend(file_remaining);
-    }
-    if !entry_points.is_empty() || library.is_some() {
-        let scripts = (!entry_points.is_empty())
-            .then(|| crate::script_loading::analyze_with_edition(entry_points, syntax_edition))
-            .transpose()?;
-        let project = match &scripts {
-            Some(scripts) => linter::ProjectContext::Scripts { library, scripts },
-            None => linter::ProjectContext::Harvested(library.expect("library is present")),
-        };
-        remaining = linter::check_paths_with_edition(
-            &paths,
-            &config.lint,
-            exclude,
-            julia_target,
-            project,
-            syntax_edition,
-        )
-        .map_err(|error| error.to_string())?
-        .reports
-        .into_iter()
-        .flat_map(|report| report.diagnostics)
-        .collect();
-    }
-
-    emit_lint_diagnostics(&remaining, output, color)?;
-
-    if applied > 0 {
-        eprintln!("fixed {applied} issue(s) in {changed_files} file(s)");
-    }
-
-    if remaining.iter().all(linter::Diagnostic::is_notice) {
-        Ok(ExitCode::SUCCESS)
-    } else {
-        Ok(ExitCode::FAILURE)
-    }
-}
-
-/// Warn once per unknown rule ID so misspelled selections are not silent.
-fn warn_unknown_rules(unknown: &[String]) {
-    for id in unknown {
-        eprintln!("warning: unknown rule `{id}` in select/extend-select/ignore/severity");
-    }
-}
-
 fn emit_lint_diagnostics(
     diagnostics: &[Diagnostic],
     output: LintOutput,
@@ -936,33 +998,6 @@ fn color_enabled(choice: ColorChoice, is_terminal: bool) -> bool {
     }
 }
 
-/// Resolve the effective Julia target range for version-compat checks, by
-/// precedence: the `--julia-version` flag, then `[julia] version` from
-/// `fatou.toml`, then the project's `Project.toml` `[compat]` / `Manifest.toml`
-/// discovered from `anchor`. `None` (nothing declared) leaves the check silent.
-///
-/// A malformed `--julia-version` is reported as a warning and ignored, matching
-/// how the config layer treats a bad `[julia] version`.
-fn resolve_julia_target(
-    cli: Option<&str>,
-    config: &Config,
-    anchor: &Path,
-) -> Option<crate::julia_version::VersionRange> {
-    if let Some(spec) = cli {
-        return match crate::julia_version::parse_compat(spec) {
-            Ok(range) => Some(range),
-            Err(_) => {
-                eprintln!("warning: --julia-version `{spec}` is not a valid Julia version");
-                None
-            }
-        };
-    }
-    if let Some(range) = config.julia.version {
-        return Some(range);
-    }
-    crate::environment::discover_julia_target(anchor)
-}
-
 fn style_with_overrides(
     config: &Config,
     line_width: Option<u32>,
@@ -976,39 +1011,6 @@ fn style_with_overrides(
         style.indent_width = width;
     }
     style
-}
-
-/// Build the file-discovery exclude filter from the resolved config plus any
-/// `--exclude` CLI patterns, applying `--force-exclude`. Patterns resolve
-/// relative to the directory holding a project `fatou.toml`, or the working
-/// directory for the env and global configs and the no-config case.
-fn resolve_exclude_filter(
-    config: &Config,
-    source: &ConfigSource,
-    cli_patterns: &[String],
-    force: bool,
-) -> Result<ExcludeFilter, String> {
-    let anchor = std::env::current_dir().map_err(|e| e.to_string())?;
-    let filter = config
-        .exclude_filter(source, &anchor, cli_patterns)
-        .map_err(|e| e.to_string())?;
-    Ok(filter.with_force_exclude(force))
-}
-
-/// Resolve the config, returning it alongside the source it came from, needed
-/// to root exclude patterns relative to the right directory.
-fn load_config(
-    explicit_config: &Option<PathBuf>,
-    no_config: bool,
-) -> Result<(Config, ConfigSource), String> {
-    let anchor = std::env::current_dir().map_err(|e| e.to_string())?;
-    let (config, source, warnings) =
-        Config::resolve(explicit_config.as_deref(), no_config, &anchor)
-            .map_err(|e| e.to_string())?;
-    for warning in &warnings {
-        eprintln!("warning: {warning}");
-    }
-    Ok((config, source))
 }
 
 fn read_source(path: Option<&Path>) -> Result<String, String> {
@@ -1033,32 +1035,6 @@ fn standalone_selections(edition: Option<SyntaxEdition>) -> Vec<(SourceContext, 
         },
         EditionSelection::known(edition),
     )]
-}
-
-fn resolved_entries(
-    config: &Config,
-    source: &ConfigSource,
-    paths: &[PathBuf],
-) -> Result<Vec<PathBuf>, String> {
-    let anchor = std::env::current_dir().map_err(|error| error.to_string())?;
-    let mut entries = Vec::new();
-    for path in paths {
-        let path = anchor.join(path);
-        let directory = if path.is_dir() {
-            path.as_path()
-        } else {
-            path.parent().unwrap_or(&anchor)
-        };
-        entries.extend(
-            config
-                .project
-                .resolved_entry_points(source, directory)
-                .map_err(|error| error.to_string())?,
-        );
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    entries.retain(|entry| seen.insert(entry.clone()));
-    Ok(entries)
 }
 
 #[cfg(test)]
@@ -1104,6 +1080,12 @@ mod tests {
     fn named_paths_are_passed_through() {
         let named = paths(&["a.jl", "src"]);
         assert_eq!(resolve_inputs(&named, true), Ok(Inputs::Paths(&named)));
+    }
+
+    fn wants_project_resolution(config: &LintConfig) -> bool {
+        BatchRules::new(config, None, None)
+            .0
+            .needs_project_resolution()
     }
 
     #[test]

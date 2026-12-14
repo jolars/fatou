@@ -18,6 +18,13 @@ pub struct ChangedFile {
 }
 
 impl ChangedFile {
+    pub fn write(self) -> Result<(), CheckError> {
+        std::fs::write(&self.path, self.formatted).map_err(|error| CheckError::Write {
+            path: self.path,
+            message: error.to_string(),
+        })
+    }
+
     /// Render the line diff on demand. Callers that only need the changed path
     /// never pay for diff construction.
     pub fn diff(&self) -> String {
@@ -48,6 +55,10 @@ pub enum CheckError {
         path: PathBuf,
         error: FormatError,
     },
+    Write {
+        path: PathBuf,
+        message: String,
+    },
     VerifiedFormat {
         path: PathBuf,
         error: VerifiedFormatError,
@@ -60,6 +71,9 @@ impl std::fmt::Display for CheckError {
             CheckError::Discovery(err) => write!(f, "{err}"),
             CheckError::Io { path, message } => {
                 write!(f, "failed to read {}: {message}", path.display())
+            }
+            CheckError::Write { path, message } => {
+                write!(f, "failed to write {}: {message}", path.display())
             }
             CheckError::Format { path, error } => {
                 write!(f, "failed to format {}: {error}", path.display())
@@ -114,45 +128,7 @@ fn check_paths_impl(
 
     // Each file is independent, so check them in parallel; `collect` preserves
     // the sorted discovery order for deterministic output.
-    let check_file = |path: &PathBuf| {
-        let original = std::fs::read_to_string(path).map_err(|err| CheckError::Io {
-            path: path.clone(),
-            message: err.to_string(),
-        })?;
-        let formatted = if let Some(contexts) = contexts {
-            crate::parse_context::format_source(
-                &original,
-                style,
-                verified,
-                contexts.selections(path),
-            )
-            .map_err(|message| CheckError::Format {
-                path: path.clone(),
-                error: FormatError::Unsupported(message),
-            })?
-        } else if verified {
-            format_verified_with_style(&original, style).map_err(|error| {
-                CheckError::VerifiedFormat {
-                    path: path.clone(),
-                    error,
-                }
-            })?
-        } else {
-            format_with_style(&original, style).map_err(|error| CheckError::Format {
-                path: path.clone(),
-                error,
-            })?
-        };
-        Ok(if formatted != original {
-            Some(ChangedFile {
-                path: path.clone(),
-                original,
-                formatted,
-            })
-        } else {
-            None
-        })
-    };
+    let check_file = |path: &PathBuf| check_file(path, style, verified, contexts);
     let checked = if verified {
         // Materialize every parallel result before returning the first error,
         // so a safe caller never observes a partially checked batch.
@@ -173,6 +149,55 @@ fn check_paths_impl(
     Ok(CheckResult {
         checked: files.len(),
         changed,
+    })
+}
+
+pub fn check_file_in_context(
+    path: &Path,
+    style: FormatStyle,
+    verified: bool,
+    contexts: &crate::parse_context::ContextCatalog,
+) -> Result<Option<ChangedFile>, CheckError> {
+    check_file(path, style, verified, Some(contexts))
+}
+
+fn check_file(
+    path: &Path,
+    style: FormatStyle,
+    verified: bool,
+    contexts: Option<&crate::parse_context::ContextCatalog>,
+) -> Result<Option<ChangedFile>, CheckError> {
+    let original = std::fs::read_to_string(path).map_err(|err| CheckError::Io {
+        path: path.to_path_buf(),
+        message: err.to_string(),
+    })?;
+    let formatted = if let Some(contexts) = contexts {
+        crate::parse_context::format_source(&original, style, verified, contexts.selections(path))
+            .map_err(|message| CheckError::Format {
+            path: path.to_path_buf(),
+            error: FormatError::Unsupported(message),
+        })?
+    } else if verified {
+        format_verified_with_style(&original, style).map_err(|error| {
+            CheckError::VerifiedFormat {
+                path: path.to_path_buf(),
+                error,
+            }
+        })?
+    } else {
+        format_with_style(&original, style).map_err(|error| CheckError::Format {
+            path: path.to_path_buf(),
+            error,
+        })?
+    };
+    Ok(if formatted != original {
+        Some(ChangedFile {
+            path: path.to_path_buf(),
+            original,
+            formatted,
+        })
+    } else {
+        None
     })
 }
 

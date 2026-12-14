@@ -161,14 +161,14 @@ impl<'a> ProjectContext<'a> {
     }
 }
 
-struct BatchRules {
+pub struct BatchRules {
     loose: ResolvedRules,
     workspace: ResolvedRules,
     script: ResolvedRules,
 }
 
 impl BatchRules {
-    fn new(
+    pub fn new(
         config: &LintConfig,
         julia_target: Option<VersionRange>,
         edition: Option<SyntaxEdition>,
@@ -187,6 +187,12 @@ impl BatchRules {
             },
             unknown_rules,
         )
+    }
+
+    pub fn needs_project_resolution(&self) -> bool {
+        crate::linter::rules::RESOLUTION_RULES
+            .iter()
+            .any(|id| self.workspace.enabled().contains(id))
     }
 
     fn needs_import_usage(&self) -> bool {
@@ -221,11 +227,32 @@ impl<'a> ViewRules<'a> {
     }
 }
 
+enum BatchRuleSelection {
+    Uniform(Arc<BatchRules>),
+    PerFile(Arc<HashMap<PathBuf, Arc<BatchRules>>>),
+}
+
+impl BatchRuleSelection {
+    fn for_path(&self, path: &Path) -> &BatchRules {
+        match self {
+            Self::Uniform(rules) => rules,
+            Self::PerFile(rules) => &rules[path],
+        }
+    }
+
+    fn needs_import_usage(&self) -> bool {
+        match self {
+            Self::Uniform(rules) => rules.needs_import_usage(),
+            Self::PerFile(rules) => rules.values().any(|rules| rules.needs_import_usage()),
+        }
+    }
+}
+
 /// Syntax memberships and package import usage shared by a batch of lint
 /// targets. Fix passes retain the original memberships and reproject changed
 /// text so that candidate fixes see the current source.
 pub struct LintBatch {
-    rules: BatchRules,
+    rules: BatchRuleSelection,
     catalog: ContextCatalog,
     package_imports: Option<ScriptAnalysis>,
     includes: BTreeMap<ParseOptions, BTreeMap<PathBuf, Vec<IncludeProblem>>>,
@@ -242,6 +269,41 @@ impl LintBatch {
         edition: Option<SyntaxEdition>,
     ) -> (Self, Vec<String>) {
         let (rules, unknown_rules) = BatchRules::new(config, julia_target, edition);
+        (
+            Self::build(
+                files,
+                entries,
+                library,
+                BatchRuleSelection::Uniform(Arc::new(rules)),
+                edition,
+            ),
+            unknown_rules,
+        )
+    }
+
+    pub fn configured(
+        files: &[PathBuf],
+        entries: &[PathBuf],
+        library: Option<&HarvestedLibrary>,
+        rules: Arc<HashMap<PathBuf, Arc<BatchRules>>>,
+        edition: Option<SyntaxEdition>,
+    ) -> Self {
+        Self::build(
+            files,
+            entries,
+            library,
+            BatchRuleSelection::PerFile(rules),
+            edition,
+        )
+    }
+
+    fn build(
+        files: &[PathBuf],
+        entries: &[PathBuf],
+        library: Option<&HarvestedLibrary>,
+        rules: BatchRuleSelection,
+        edition: Option<SyntaxEdition>,
+    ) -> Self {
         let packages = package_entries(library);
         let mut roots = entries.to_vec();
         roots.extend(packages.iter().cloned());
@@ -281,16 +343,13 @@ impl LintBatch {
                 )
             })
             .collect();
-        (
-            Self {
-                rules,
-                catalog,
-                package_imports,
-                includes,
-                libraries,
-            },
-            unknown_rules,
-        )
+        Self {
+            rules,
+            catalog,
+            package_imports,
+            includes,
+            libraries,
+        }
     }
 
     pub fn source(&self, path: &Path) -> Result<&str, LintError> {
@@ -304,6 +363,7 @@ impl LintBatch {
 
     pub fn check(&self, path: &Path, text: &str, project: ProjectContext<'_>) -> LintFileReport {
         let key = crate::incremental::normalize_path(path);
+        let rules = self.rules.for_path(&key);
         let selections = self.catalog.selections(&key);
         let unchanged = self
             .catalog
@@ -318,7 +378,7 @@ impl LintBatch {
             updated = package_import_usage(
                 Some(path),
                 text,
-                self.rules.loose.syntax_edition(),
+                rules.loose.syntax_edition(),
                 project,
                 selections,
             );
@@ -327,7 +387,7 @@ impl LintBatch {
         check_text_with_imports(
             Some(path),
             text,
-            ViewRules::ByMembership(&self.rules),
+            ViewRules::ByMembership(rules),
             project,
             selections,
             imports,
