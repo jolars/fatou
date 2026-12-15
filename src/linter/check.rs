@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use rayon::prelude::*;
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
 
 use crate::config::LintConfig;
@@ -254,6 +254,7 @@ impl BatchRuleSelection {
 pub struct LintBatch {
     rules: BatchRuleSelection,
     catalog: ContextCatalog,
+    package_entries: Vec<PathBuf>,
     package_imports: Option<ScriptAnalysis>,
     includes: BTreeMap<ParseOptions, BTreeMap<PathBuf, Vec<IncludeProblem>>>,
     libraries: HashMap<SourceContext, Arc<HarvestedLibrary>>,
@@ -269,13 +270,17 @@ impl LintBatch {
         edition: Option<SyntaxEdition>,
     ) -> (Self, Vec<String>) {
         let (rules, unknown_rules) = BatchRules::new(config, julia_target, edition);
+        let package_roots = package_entries(library);
+        let mut roots = entries.to_vec();
+        roots.extend(package_roots.iter().cloned());
+        let catalog = ContextCatalog::discover(files, &roots, &BTreeMap::new(), edition);
         (
             Self::build(
                 files,
-                entries,
-                library,
+                catalog,
                 BatchRuleSelection::Uniform(Arc::new(rules)),
                 edition,
+                |_| library,
             ),
             unknown_rules,
         )
@@ -283,35 +288,29 @@ impl LintBatch {
 
     pub fn configured(
         files: &[PathBuf],
-        entries: &[PathBuf],
-        library: Option<&HarvestedLibrary>,
+        catalog: ContextCatalog,
         rules: Arc<HashMap<PathBuf, Arc<BatchRules>>>,
         edition: Option<SyntaxEdition>,
+        library_for: impl FnMut(&SourceContext) -> Option<Arc<HarvestedLibrary>>,
     ) -> Self {
         Self::build(
             files,
-            entries,
-            library,
+            catalog,
             BatchRuleSelection::PerFile(rules),
             edition,
+            library_for,
         )
     }
 
-    fn build(
+    fn build<L: std::ops::Deref<Target = HarvestedLibrary>>(
         files: &[PathBuf],
-        entries: &[PathBuf],
-        library: Option<&HarvestedLibrary>,
+        catalog: ContextCatalog,
         rules: BatchRuleSelection,
         edition: Option<SyntaxEdition>,
+        mut library_for: impl FnMut(&SourceContext) -> Option<L>,
     ) -> Self {
-        let packages = package_entries(library);
-        let mut roots = entries.to_vec();
-        roots.extend(packages.iter().cloned());
-        let catalog = ContextCatalog::discover(files, &roots, &BTreeMap::new(), edition);
-        let package_imports = (rules.needs_import_usage() && !packages.is_empty())
-            .then(|| imports_from_catalog(&packages, &catalog));
         let mut paths_per_edition = BTreeMap::<_, Vec<_>>::new();
-        let mut libraries = HashMap::new();
+        let mut libraries = HashMap::<_, Option<Arc<_>>>::new();
         let mut views = HashMap::new();
         let buffers = BTreeMap::new();
         let mut editions = DiskEditionSelections::new(&buffers);
@@ -323,17 +322,29 @@ impl LintBatch {
                     .or_default()
                     .push(path.clone());
             }
-            if let Some(library) = library {
+            if rules.for_path(&path).needs_project_resolution() {
                 for (context, _) in catalog.selections(&path) {
                     libraries.entry(context.clone()).or_insert_with(|| {
+                        let library = library_for(context)?;
                         let key = library.lint_view_key(context);
-                        Arc::clone(views.entry(key.clone()).or_insert_with(|| {
-                            Arc::new(library.lint_view(&key, edition, &mut editions))
-                        }))
+                        let identity = std::ptr::from_ref(&*library);
+                        Some(Arc::clone(
+                            views.entry((identity, key.clone())).or_insert_with(|| {
+                                Arc::new(library.lint_view(&key, edition, &mut editions))
+                            }),
+                        ))
                     });
                 }
             }
         }
+        let package_entries: Vec<_> = views
+            .values()
+            .flat_map(|library| package_entries(Some(library)))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let package_imports = (rules.needs_import_usage() && !package_entries.is_empty())
+            .then(|| imports_from_catalog(&package_entries, &catalog));
         let includes = paths_per_edition
             .into_iter()
             .map(|(options, paths)| {
@@ -346,10 +357,19 @@ impl LintBatch {
         Self {
             rules,
             catalog,
+            package_entries,
             package_imports,
             includes,
-            libraries,
+            libraries: libraries
+                .into_iter()
+                .filter_map(|(context, library)| library.map(|library| (context, library)))
+                .collect(),
         }
+    }
+
+    /// Whether this batch has any indexed project context.
+    pub fn has_library(&self) -> bool {
+        !self.libraries.is_empty()
     }
 
     pub fn source(&self, path: &Path) -> Result<&str, LintError> {
@@ -379,7 +399,7 @@ impl LintBatch {
                 Some(path),
                 text,
                 rules.loose.syntax_edition(),
-                project,
+                &self.package_entries,
                 selections,
             );
             updated.as_ref()
@@ -578,7 +598,15 @@ pub fn check_text_in_contexts(
     let imports = rules
         .enabled()
         .contains("unused-import")
-        .then(|| package_import_usage(path, text, rules.syntax_edition(), project, selections))
+        .then(|| {
+            package_import_usage(
+                path,
+                text,
+                rules.syntax_edition(),
+                &package_entries(project.library()),
+                selections,
+            )
+        })
         .flatten();
     check_text_with_imports(
         path,
@@ -623,12 +651,14 @@ fn check_text_with_imports(
             continue;
         }
         let filtered;
-        let library_view = project.library().map(|library| {
-            match batch.and_then(|(batch, _)| batch.libraries.get(context)) {
-                Some(view) => Cow::Borrowed(view.as_ref()),
-                None => Cow::Owned(library.in_context(context, rules.syntax_edition())),
-            }
-        });
+        let library_view = batch
+            .and_then(|(batch, _)| batch.libraries.get(context))
+            .map(|view| Cow::Borrowed(view.as_ref()))
+            .or_else(|| {
+                project
+                    .library()
+                    .map(|library| Cow::Owned(library.in_context(context, rules.syntax_edition())))
+            });
         let view_project = match project {
             ProjectContext::Scripts { scripts, .. } => {
                 filtered = crate::project::scripts::ScriptAnalysis {
@@ -651,10 +681,10 @@ fn check_text_with_imports(
                     scripts: &filtered,
                 }
             }
-            ProjectContext::Harvested(_) => {
-                ProjectContext::Harvested(library_view.as_deref().expect("context library"))
-            }
-            other => other,
+            ProjectContext::SystemInProject(_) => project,
+            other => library_view
+                .as_deref()
+                .map_or(other, ProjectContext::Harvested),
         };
         let imports = package_imports.map(|usage| ScriptAnalysis {
             programs: usage
@@ -891,10 +921,9 @@ fn package_import_usage(
     path: Option<&Path>,
     text: &str,
     edition: Option<SyntaxEdition>,
-    project: ProjectContext<'_>,
+    entries: &[PathBuf],
     selections: &[(SourceContext, EditionSelection)],
 ) -> Option<ScriptAnalysis> {
-    let entries = package_entries(project.library());
     if entries.is_empty() {
         return None;
     }
@@ -907,11 +936,11 @@ fn package_import_usage(
         .filter_map(|(context, _)| entries.contains(&context.entry).then_some(context.clone()))
         .collect();
     let catalog = if selections.is_empty() {
-        crate::script_loading::load_contexts(&entries, &buffers, edition)
+        crate::script_loading::load_contexts(entries, &buffers, edition)
     } else {
         ContextCatalog::load(&contexts, &buffers, edition)
     };
-    Some(imports_from_catalog(&entries, &catalog))
+    Some(imports_from_catalog(entries, &catalog))
 }
 
 /// Core per-file pass over an already-parsed file: run rules on a clean tree

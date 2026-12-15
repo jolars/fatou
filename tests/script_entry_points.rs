@@ -74,6 +74,86 @@ fn script_entries_enable_undefined_names_by_default() {
     }
 }
 
+fn write_script_environment(dir: &Path, root: &str, dependency_path: &str, export: &str) {
+    let uuid = "de8bae57-e061-4f82-93e6-a06744b2c31d";
+    write(
+        dir,
+        &format!("{root}/Project.toml"),
+        &format!("[deps]\nExample = '{uuid}'\n"),
+    );
+    write(
+        dir,
+        &format!("{root}/Manifest.toml"),
+        &format!("[[deps.Example]]\nuuid = '{uuid}'\npath = '{dependency_path}'\n"),
+    );
+    write(
+        &dir.join(root).join(dependency_path),
+        "src/Example.jl",
+        &format!("module Example\nexport {export}\nconst {export} = 42\nend\n"),
+    );
+}
+
+#[test]
+fn cli_resolves_script_includes_in_the_entry_points_environment() {
+    let dir = project(&["main.jl"]);
+    write_script_environment(dir.path(), ".", "deps/root", "root_value");
+    write_script_environment(dir.path(), "nested", "../deps/nested", "nested_value");
+    write(
+        dir.path(),
+        "main.jl",
+        "using Example\ninclude(\"nested/child.jl\")\n",
+    );
+    write(dir.path(), "nested/child.jl", "println(root_value, typo)\n");
+
+    for args in [
+        vec!["nested/child.jl"],
+        vec!["main.jl", "nested/child.jl"],
+        vec!["nested/child.jl", "main.jl"],
+        vec!["--fix", "nested/child.jl"],
+    ] {
+        let findings = lint_with_project(dir.path(), Path::new(""), &args);
+        assert_eq!(findings.len(), 1, "{args:?}: {findings:#?}");
+        assert!(findings[0].to_string().contains("`typo`"), "{findings:#?}");
+    }
+
+    let findings = lint_with_project(dir.path(), &dir.path().join("nested"), &["nested/child.jl"]);
+    assert_eq!(findings.len(), 2, "{findings:#?}");
+    assert!(
+        findings
+            .iter()
+            .any(|d| d.to_string().contains("`root_value`"))
+    );
+}
+
+#[test]
+fn cli_keeps_dependency_exports_separate_for_shared_script_includes() {
+    let dir = project(&["one/main.jl", "two/main.jl"]);
+    for (root, export) in [("one", "first_value"), ("two", "second_value")] {
+        write_script_environment(dir.path(), root, "deps/example", export);
+        write(
+            dir.path(),
+            &format!("{root}/main.jl"),
+            "using Example\ninclude(\"../shared.jl\")\n",
+        );
+    }
+    write(dir.path(), "shared.jl", "println(first_value)\n");
+
+    let findings = lint_with_project(dir.path(), Path::new(""), &["shared.jl"]);
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    let message = findings[0]["message"]["body"].as_str().unwrap();
+    assert!(message.contains("`first_value`"), "{message}");
+    let first = Path::new("one").join("main.jl");
+    let second = Path::new("two").join("main.jl");
+    assert!(
+        message.contains(&format!("{} (Main)", second.display())),
+        "{message}"
+    );
+    assert!(
+        !message.contains(&format!("{} (Main)", first.display())),
+        "{message}"
+    );
+}
+
 #[test]
 fn package_defaults_and_overrides_apply_to_cli_check_and_fix() {
     let dir = project(&[]);

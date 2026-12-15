@@ -241,6 +241,11 @@ can use globals defined in `settings.jl`. Separate entry points do not share
 globals, even when they include the same helper file. Findings identify the
 entry point and module where the name is undefined.
 
+For CLI linting, Fatou resolves imports in an included file using the Julia
+project of its entry point. By default, Fatou looks for the project from the
+entry point's directory. An explicit `JULIA_PROJECT` can select an environment
+for the scripts in a run.
+
 Run `fatou lint .` to check the discovered Julia files. Running
 `fatou lint scripts/main.jl` reports findings only in that file. Its includes
 still supply resolution context. The language server also uses unsaved changes

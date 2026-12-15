@@ -598,7 +598,7 @@ fn discover_with_roots<'a>(
     )
 }
 
-fn disk_project_path(path: &Path) -> PathBuf {
+pub(crate) fn disk_project_path(path: &Path) -> PathBuf {
     // On Unix, relative CLI targets resolve against getcwd's physical path.
     // Resolve an absolute project directory the same way, keeping the selected
     // filename. Live workspace paths retain the spelling supplied by the client.

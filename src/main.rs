@@ -663,24 +663,14 @@ fn run_lint(
 
     let groups = config.discover(paths)?;
     let rules = Arc::new(configure_lint_rules(&groups, julia_version, edition));
-    let library = rules
-        .values()
-        .any(|rules| rules.needs_project_resolution())
-        .then(|| harvest_project(paths, edition))
-        .flatten();
 
     let by_entries = files_by_entries(&groups);
     let load_batches = || {
+        let mut libraries = LintLibraries::new(edition);
         by_entries
             .iter()
             .map(|(entries, files)| {
-                LintTargets::new(
-                    files,
-                    entries,
-                    library.as_ref(),
-                    Arc::clone(&rules),
-                    edition,
-                )
+                LintTargets::new(files, entries, &mut libraries, Arc::clone(&rules), edition)
             })
             .collect::<Result<Vec<_>, _>>()
     };
@@ -707,7 +697,9 @@ fn run_lint(
     // Fixes can affect sibling files through project resolution or script
     // includes. Rebuild the relevant views after all writes are complete.
     let recheck = changed_files > 0
-        && (library.is_some() || by_entries.keys().any(|entries| !entries.is_empty()));
+        && batches
+            .iter()
+            .any(|targets| targets.batch.has_library() || targets.scripts.is_some());
     if recheck {
         batches = load_batches()?;
     }
@@ -790,7 +782,6 @@ fn configure_lint_rules(
 struct LintTargets<'a> {
     files: &'a [PathBuf],
     entries: &'a [PathBuf],
-    library: Option<&'a HarvestedLibrary>,
     batch: LintBatch,
     scripts: Option<(ContextCatalog, crate::project::scripts::ScriptAnalysis)>,
 }
@@ -806,15 +797,10 @@ impl<'a> LintTargets<'a> {
     fn new(
         files: &'a [PathBuf],
         entries: &'a [PathBuf],
-        library: Option<&'a HarvestedLibrary>,
+        libraries: &mut LintLibraries,
         rules: Arc<HashMap<PathBuf, Arc<BatchRules>>>,
         edition: Option<SyntaxEdition>,
     ) -> Result<Self, String> {
-        let library = library.filter(|_| {
-            files.iter().any(|path| {
-                rules[&crate::incremental::normalize_path(path)].needs_project_resolution()
-            })
-        });
         let scripts = if entries.is_empty() {
             None
         } else {
@@ -823,32 +809,28 @@ impl<'a> LintTargets<'a> {
             let scripts = crate::script_loading::analyze_contexts(entries, &catalog)?;
             Some((catalog, scripts))
         };
+        let catalog = ContextCatalog::discover(files, entries, &BTreeMap::new(), edition);
         Ok(Self {
             files,
             entries,
-            library,
-            batch: LintBatch::configured(files, entries, library, rules, edition),
+            batch: LintBatch::configured(files, catalog, rules, edition, |context| {
+                libraries.for_context(context)
+            }),
             scripts,
         })
     }
 
-    fn project<'b>(
-        &'b self,
-        scripts: Option<&'b crate::project::scripts::ScriptAnalysis>,
-    ) -> ProjectContext<'b> {
-        match scripts {
-            Some(scripts) => ProjectContext::Scripts {
-                library: self.library,
+    fn project(scripts: Option<&crate::project::scripts::ScriptAnalysis>) -> ProjectContext<'_> {
+        scripts.map_or(ProjectContext::SystemOnly, |scripts| {
+            ProjectContext::Scripts {
+                library: None,
                 scripts,
-            },
-            None => self
-                .library
-                .map_or(ProjectContext::SystemOnly, ProjectContext::Harvested),
-        }
+            }
+        })
     }
 
     fn reports(&self) -> Result<Vec<(&'a Path, Vec<Diagnostic>)>, String> {
-        let project = self.project(self.scripts.as_ref().map(|(_, scripts)| scripts));
+        let project = Self::project(self.scripts.as_ref().map(|(_, scripts)| scripts));
         self.files
             .par_iter()
             .map(|path| {
@@ -884,7 +866,7 @@ impl<'a> LintTargets<'a> {
                         }
                         None => None,
                     };
-                    self.batch.check(path, text, self.project(scripts))
+                    self.batch.check(path, text, Self::project(scripts))
                 });
                 Ok(FileFix {
                     path,
@@ -897,23 +879,85 @@ impl<'a> LintTargets<'a> {
     }
 }
 
-/// Harvest the environment enclosing the lint targets — Base/Core/stdlib and
-/// manifest dependencies plus the workspace package — cached and in parallel,
-/// exactly as the language server does. `None` when no environment resolves (a
-/// loose file outside any project), which leaves the lint in single-file mode.
+/// Package names are local to a Julia environment. Keep each project's index
+/// separate so one manifest cannot shadow another project's pin.
+struct LintLibraries {
+    projects: HashMap<PathBuf, Option<Arc<HarvestedLibrary>>>,
+    selected_project: Option<PathBuf>,
+    pool: std::cell::OnceCell<Option<rayon::ThreadPool>>,
+    cache: std::cell::OnceCell<Option<crate::index::IndexCache>>,
+    edition: Option<SyntaxEdition>,
+}
+
+impl LintLibraries {
+    fn new(edition: Option<SyntaxEdition>) -> Self {
+        use crate::environment::{self, EnvContext};
+        let selected_project = std::env::current_dir()
+            .ok()
+            .and_then(|cwd| {
+                environment::explicitly_selected_project(&EnvContext::from_process(cwd))
+            })
+            .map(|path| crate::parse_context::disk_project_path(&path));
+        Self {
+            projects: HashMap::new(),
+            selected_project,
+            pool: Default::default(),
+            cache: Default::default(),
+            edition,
+        }
+    }
+
+    fn for_context(&mut self, context: &SourceContext) -> Option<Arc<HarvestedLibrary>> {
+        let project = match &context.source {
+            EditionSource::Project { path, .. } => path.clone(),
+            EditionSource::Manifest { path, .. } => {
+                let directory = path.parent()?;
+                self.selected_project
+                    .as_ref()
+                    .filter(|path| path.parent() == Some(directory))
+                    .cloned()
+                    .or_else(|| crate::environment::project_file_in(directory))?
+            }
+            EditionSource::Fixed(_) => return None,
+        };
+        let anchor = context.entry.parent().unwrap_or(&context.entry);
+        self.projects
+            .entry(project.clone())
+            .or_insert_with(|| {
+                let env = crate::environment::resolve_context_project(
+                    &crate::environment::EnvContext::from_process(anchor.to_path_buf()),
+                    &project,
+                )
+                .ok()?;
+                let pool = self
+                    .pool
+                    .get_or_init(|| rayon::ThreadPoolBuilder::new().build().ok())
+                    .as_ref()?;
+                let cache = self
+                    .cache
+                    .get_or_init(crate::index::IndexCache::open)
+                    .as_ref();
+                Some(Arc::new(harvest_project(
+                    &env,
+                    anchor,
+                    cache,
+                    pool,
+                    self.edition,
+                )))
+            })
+            .clone()
+    }
+}
+
 fn harvest_project(
-    paths: &[PathBuf],
+    env: &crate::environment::Environment,
+    anchor: &Path,
+    cache: Option<&crate::index::IndexCache>,
+    pool: &rayon::ThreadPool,
     syntax_edition: Option<SyntaxEdition>,
-) -> Option<crate::index::HarvestedLibrary> {
-    use crate::environment::{self, EnvContext};
-    let anchor = lint_anchor(paths);
-    let env = environment::resolve(&EnvContext::from_process(anchor.clone()))
-        .ok()
-        .flatten()?;
-    let pool = rayon::ThreadPoolBuilder::new().build().ok()?;
-    let cache = crate::index::IndexCache::open();
+) -> HarvestedLibrary {
     let mut library =
-        crate::index::harvest_libraries_parallel(std::slice::from_ref(&env), cache.as_ref(), &pool);
+        crate::index::harvest_libraries_parallel(std::slice::from_ref(env), cache, pool);
     // Membership uses lexical paths. Use the target's spelling of a workspace
     // root when JULIA_PROJECT reaches it through another alias, including
     // macOS's /var symlink to /private/var.
@@ -951,19 +995,7 @@ fn harvest_project(
                 .insert((name.clone(), options), index);
         }
     }
-    Some(library)
-}
-
-/// The directory to resolve the environment from: the first target's directory
-/// (its parent when it is a file), else the current directory.
-fn lint_anchor(paths: &[PathBuf]) -> PathBuf {
-    let first = paths.first().cloned().unwrap_or_else(|| PathBuf::from("."));
-    let anchor = if first.is_file() {
-        first.parent().map(Path::to_path_buf).unwrap_or(first)
-    } else {
-        first
-    };
-    std::path::absolute(&anchor).unwrap_or(anchor)
+    library
 }
 
 fn emit_lint_diagnostics(

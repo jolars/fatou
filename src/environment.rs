@@ -359,6 +359,27 @@ pub(crate) fn resolve_with_manifest_error(
     let Some((project_file, source)) = locate_project(ctx, &depots) else {
         return Ok(None);
     };
+    read_environment(ctx, project_file, source, depots).map(Some)
+}
+
+/// Read the project already identified by a source loading context.
+pub fn resolve_context_project(
+    ctx: &EnvContext,
+    project_file: &Path,
+) -> Result<Environment, EnvironmentError> {
+    let depots = depot_roots(ctx);
+    let source = locate_project(ctx, &depots)
+        .filter(|(path, _)| crate::incremental::normalize_path(path) == project_file)
+        .map_or(EnvSource::WorkspaceWalkUp, |(_, source)| source);
+    read_environment(ctx, project_file.to_path_buf(), source, depots).map(|(env, _)| env)
+}
+
+fn read_environment(
+    ctx: &EnvContext,
+    project_file: PathBuf,
+    source: EnvSource,
+    depots: Vec<PathBuf>,
+) -> Result<(Environment, Option<EnvironmentError>), EnvironmentError> {
     let project_dir = project_file
         .parent()
         .map(Path::to_path_buf)
@@ -388,7 +409,7 @@ pub(crate) fn resolve_with_manifest_error(
         source,
         install,
     };
-    Ok(Some((env, manifest_error)))
+    Ok((env, manifest_error))
 }
 
 /// Resolve a manifest's pins without needing a valid owning project or an
