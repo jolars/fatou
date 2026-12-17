@@ -12,6 +12,6 @@ minimumReleaseAgeExclude:
   - wrangler@4.156.2
 # VitePress 1.x otherwise resolves an older Vite development server.
 overrides:
-  vite: ^6.4.4
+  vite: ^6.4.6
   "cheerio-select>css-what": ^8.1.0
   "css-select@5>css-what": ^8.1.0
