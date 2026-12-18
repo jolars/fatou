@@ -2588,12 +2588,16 @@ fn bracket_has_comment(node: &SyntaxNode) -> bool {
 /// The single-element tuple is the exception: its comma is semantic (it
 /// distinguishes the one-tuple `(a,)` from a parenthesized expression), so it is
 /// emitted in **both** modes. Items are `ARG`/`KEYWORD_ARG` nodes separated by
-/// commas; anything richer — a `;`-separated matrix row (`PARAMETERS`), an
+/// commas. Semicolon-prefixed named tuples share the keyword-only argument
+/// list layout. Anything richer — a `;`-separated matrix row (`PARAMETERS`), an
 /// interleaved comment (routed to the comment-aware multiline path), a
 /// doubled/orphaned comma, or an unexpected child — falls back to the verbatim
 /// transparent lowering. Space-separated matrices are a distinct `MATRIX_EXPR`
 /// node and never reach here.
 fn lower_collection(node: &SyntaxNode) -> Ir {
+    if is_semicolon_named_tuple(node) {
+        return lower_arg_list(node);
+    }
     // A comment can't be reflowed away; keep the comment-aware multiline path.
     if bracket_has_comment(node) {
         return lower_multiline_bracket(node);
@@ -2666,6 +2670,9 @@ fn lower_collection(node: &SyntaxNode) -> Ir {
 /// any shape the reflow does not fully model — the caller falls back to
 /// transparent.
 fn collection_reflow_body(node: &SyntaxNode) -> Option<Ir> {
+    if is_semicolon_named_tuple(node) {
+        return applied_args_body(Ir::text(""), node);
+    }
     let parts = collect_collection_items(node)?;
     if parts.last_huggable {
         let singleton_comma = collection_singleton_comma(node, &parts.items);
@@ -2688,6 +2695,17 @@ fn collection_reflow_body(node: &SyntaxNode) -> Option<Ir> {
         return reflow_hug(prefix, &last_list_item(node)?, close_text, explode);
     }
     Some(collection_body(node, parts))
+}
+
+/// A named tuple written as `(; ...)` has the same parameter-list shape as a
+/// keyword-only call. Other tuples keep their collection and singleton-comma
+/// rules, including tuples with positional elements before a semicolon.
+fn is_semicolon_named_tuple(node: &SyntaxNode) -> bool {
+    if node.kind() != SyntaxKind::TUPLE_EXPR {
+        return false;
+    }
+    let mut children = node.children();
+    matches!((children.next(), children.next()), (Some(params), None) if params.kind() == SyntaxKind::PARAMETERS)
 }
 
 /// Whether a magic trailing comma after the last item of `node` would change how
