@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.1](https://github.com/jolars/fatou/compare/v1.0.0...v1.0.1) (2026-12-18)
+
+### Bug Fixes
+
+- **deps:** patch Vite security advisory ([`af3ebe1`](https://github.com/jolars/fatou/commit/af3ebe13ccc4322353779d2bbf5f70257f9aa1aa))
+- **deps:** update rust crate salsa to 0.29.0 (#190) ([`490d468`](https://github.com/jolars/fatou/commit/490d4685448ea534e576a07a57463199c1a0476c))
+- **cli:** resolve lint names in their loading environment ([`b276423`](https://github.com/jolars/fatou/commit/b27642327f89d21345a99144d8932dfc182b9339)), fixes [#188](https://github.com/jolars/fatou/issues/188)
+- **cli:** discover configuration per file ([`c8e4732`](https://github.com/jolars/fatou/commit/c8e47329ae7c6217df393217766487ceff602372))
+- **deps:** patch docs and extension dependencies ([`b45c855`](https://github.com/jolars/fatou/commit/b45c8559487f4ffdd157baaa3e20ae8b66e630c7))
+
+### Dependencies
+
+- updated crates/fatou-formatter to v1.0.1
+- updated crates/fatou-parser to v1.0.1
+
 ## [1.0.0](https://github.com/jolars/fatou/compare/v0.28.0...v1.0.0) (2026-12-09)
 
 This is the first stable release of Fatou. The major user-visible changes are, however, only relevant to the Rust APIs. For users of the command-line client and the language server, there are mostly only bug fixes and performance improvements.

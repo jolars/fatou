@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.1](https://github.com/jolars/fatou/compare/fatou-formatter-v1.0.0...fatou-formatter-v1.0.1) (2026-12-18)
+
+### Bug Fixes
+
+- **formatter:** reflow semicolon-prefixed named tuples ([`b3a4c33`](https://github.com/jolars/fatou/commit/b3a4c33a27a3b988e34d11de862b30e64bed1d61))
+
+### Dependencies
+
+- updated crates/fatou-parser to v1.0.1
+
 ## [1.0.0](https://github.com/jolars/fatou/compare/fatou-formatter-v0.10.0...fatou-formatter-v1.0.0) (2026-12-09)
 
 ### Breaking changes
