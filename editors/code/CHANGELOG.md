@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.1](https://github.com/jolars/fatou/compare/fatou-code-v1.0.0...fatou-code-v1.0.1) (2026-12-18)
+
+### Bug Fixes
+
+- **deps:** patch docs and extension dependencies ([`b45c855`](https://github.com/jolars/fatou/commit/b45c8559487f4ffdd157baaa3e20ae8b66e630c7))
+
+### Dependencies
+
+- updated fatou to v1.0.1
+
 ## [1.0.0](https://github.com/jolars/fatou/compare/fatou-code-v0.28.0...fatou-code-v1.0.0) (2026-12-09)
 
 ### Dependencies

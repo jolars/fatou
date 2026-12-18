@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1](https://github.com/jolars/fatou/compare/fatou-parser-v1.0.0...fatou-parser-v1.0.1) (2026-12-18)
+
+### Other changes
+
+- **parser:** refresh development JuliaSyntax oracle (#186) ([`581c30b`](https://github.com/jolars/fatou/commit/581c30bfa8e61f264de543494e0e221f891caf17))
+
 ## [1.0.0](https://github.com/jolars/fatou/compare/fatou-parser-v0.10.1...fatou-parser-v1.0.0) (2026-12-09)
 
 ### Breaking changes
