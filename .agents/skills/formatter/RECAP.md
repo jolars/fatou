@@ -160,19 +160,19 @@ source-break read is the comment-bearing matrix path (debt #1).
 - Comments in block bodies, brackets, and matrices; `lower_trivia` trims
   trailing whitespace on the transparent path.
 
-## Latest session (2026-11-20, explicit import names)
+## Latest session (2026-12-18, semicolon-prefixed named tuples)
 
-- Sort each group of names after `:` in `using` and `import` by local binding
-  name. Keep aliases, comments, and same-name order. Statement order stays
-  fixed. Quote and macro input, dotted selectors, and alias dependencies retain
-  their order.
-- Whole-file and range formatting share comment ownership for the final
-  selector. Verified formatting compares sorted clauses, original comment
-  text, and comment attachment.
-- The fixture gate grew from 132 to 133. Block comments before selector commas
-  exposed a parser gap recorded in the Parser roadmap and parser-parity recap.
+- Route `(; ...)` through the keyword-only argument list layout, including
+  reflow when it is an index subject. Ordinary tuples retain their collection
+  and singleton-comma rules. The sole-item hugging policy still applies.
+- `semicolon_named_tuples` covers flat and irregularly indented inputs, splats,
+  implicit names, comments, and indexing. Gate 133→134.
 
 ## Earlier sessions
+
+- **Explicit import names** (2026-11-20): sort selector groups by local binding
+  name while preserving comment ownership, aliases, and dependencies. Verified
+  formatting compares sorted clauses and comment attachment. Gate 132→133.
 
 - **Explicit syntax editions** (2026-11-17): option-aware formatting and
   verification, with a shared parse edition through CLI, LSP, and Wasm.

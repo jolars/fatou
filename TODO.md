@@ -12,6 +12,9 @@
 
 ## Formatter
 
+- [ ] Revisit hugging sole keyword arguments with multiline values, such as
+  `set_theme!(; Legend = (; ...))`.
+
 ## Semantic analysis
 
 ## Linter
