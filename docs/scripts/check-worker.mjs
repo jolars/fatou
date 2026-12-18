@@ -31,9 +31,17 @@ for (const [path, target] of Object.entries(redirects)) {
   const response = await fetch(`${origin}${path}?from=old`, {
     redirect: "manual",
   });
-  assert.equal(response.status, 301);
-  assert.equal(response.headers.get("Location"), `${origin}${target}?from=old`);
-  assert.equal((await fetch(response.headers.get("Location"))).status, 200);
+  assert.equal(response.status, 301, path);
+  assert.equal(
+    response.headers.get("Location"),
+    `${origin}${target}?from=old`,
+    path,
+  );
+  assert.equal(
+    (await fetch(response.headers.get("Location"))).status,
+    200,
+    target,
+  );
 }
 for (const path of ["/missing", "/missing.html", "/missing.md", "/missing/"]) {
   for (const accept of ["text/html", "text/markdown"]) {
