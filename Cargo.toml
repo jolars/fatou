@@ -100,7 +100,7 @@ toml.workspace = true
 # Preserve `fatou::` imports in the in-tree tests, examples, and benchmarks.
 fatou = { package = "fatou-dev", path = "crates/fatou-dev" }
 insta = "1.47.2"
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 schemars = "1.2.1"
 tempfile = "3.27.0"
 
