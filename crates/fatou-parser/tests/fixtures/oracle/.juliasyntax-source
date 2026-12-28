@@ -1,8 +1,8 @@
-julia_version=1.15.0-DEV.1353
-julia_commit=749010e41b82ef50383aa521cdb3a72a65bfa85c
+julia_version=1.15.0-DEV.1547
+julia_commit=10fb6432d7c38a9d8ea62a1ad000a4eb1525b691
 juliasyntax_version=2.0.0-DEV
 syntax_version=1.15.0
 juliasyntax_repository=https://github.com/JuliaLang/julia
-juliasyntax_revision=749010e41b82ef50383aa521cdb3a72a65bfa85c
+juliasyntax_revision=10fb6432d7c38a9d8ea62a1ad000a4eb1525b691
 julia_binary_source=archive
-julia_archive_sha256=aec0d519bd71af05bd9fb12f9acff364dc33cde2952e7b23282d4c9f448a64c7
+julia_archive_sha256=9e6a3810ffd8eb353191df5068dc0f074b1c2c34b4c7a8115aca3c8ec3763bc9
