@@ -752,7 +752,13 @@ impl Builder {
     fn record_raw_interpolations(&mut self, node: &SyntaxNode, scope: ScopeId) {
         let prefixed = node
             .children_with_tokens()
-            .any(|e| e.kind() == SyntaxKind::STRING_PREFIX);
+            .any(|e| e.kind() == SyntaxKind::STRING_PREFIX)
+            || node.prev_sibling().is_some_and(|name| {
+                name.kind() == SyntaxKind::MACRO_NAME
+                    && name
+                        .children_with_tokens()
+                        .any(|e| e.kind() == SyntaxKind::STRING_PREFIX)
+            });
         if !prefixed {
             return;
         }
@@ -2452,6 +2458,17 @@ impl Builder {
             match element {
                 rowan::NodeOrToken::Token(t) if t.kind() == SyntaxKind::IDENT => {
                     parts.push((SmolStr::new(t.text()), Some(t)));
+                }
+                rowan::NodeOrToken::Token(t) if t.kind() == SyntaxKind::STRING_PREFIX => {
+                    let suffix = if name
+                        .next_sibling()
+                        .is_some_and(|arg| arg.kind() == SyntaxKind::CMD_LITERAL)
+                    {
+                        "_cmd"
+                    } else {
+                        "_str"
+                    };
+                    parts.push((SmolStr::new(format!("{}{suffix}", t.text())), Some(t)));
                 }
                 rowan::NodeOrToken::Node(n) if n.kind() == SyntaxKind::NAME => {
                     if let Some(t) = name_ident(&n) {

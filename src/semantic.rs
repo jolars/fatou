@@ -588,6 +588,17 @@ mod tests {
     }
 
     #[test]
+    fn qualified_literal_macros_read_the_module_and_the_qualified_macro() {
+        let model = model_of("A.B.r\"pattern\"i\nC.sh`pwd`");
+        assert_eq!(free_read_names(&model), ["A", "C"]);
+        let reads = model.qualified_reads();
+        assert_eq!(reads.len(), 2);
+        assert!(reads.iter().all(|read| read.is_macro));
+        assert_eq!(reads[0].path, ["A", "B", "@r_str"]);
+        assert_eq!(reads[1].path, ["C", "@sh_cmd"]);
+    }
+
+    #[test]
     fn call_site_keyword_name_is_not_a_read() {
         let m = model_of("f(x = v)");
         assert_eq!(free_read_names(&m), ["f", "v"]);
