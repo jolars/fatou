@@ -68,7 +68,7 @@ matching CST fixtures. The remaining harvested differences are numeric display.
 
 ## Progress
 
-JS corpus (**904 cases**, error shapes included): **898 allowlisted**, 6
+JS corpus (**907 cases**, error shapes included): **901 allowlisted**, 6
 classified divergences, 0 unsupported. Dir corpus (**300 cases**): **292 allowlisted**, 8
 blocked. Seven curated grammar changes moved to blocked with identical parser
 fixtures and reviewed CST snapshots; numeric display remains blocked. Both
@@ -117,6 +117,8 @@ multiline-macro probe set.
   `x.?`. Split adjacent operators before `==` and `=>`, diagnosed invalid
   dotted lists and glued operators after `..`, and corrected character and
   incomplete signature recovery. 898 / 292.
+- Skip trivia before the name in `module` and `baremodule`. All three cases
+  from Fatou #209 pass, including reserved keywords recovered as invalid names.
 
 ## Earlier sessions
 

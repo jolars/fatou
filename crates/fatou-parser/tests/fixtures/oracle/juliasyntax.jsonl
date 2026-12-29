@@ -89,6 +89,7 @@
 {"slug":"js-1ac6ceb0","input":"+(a...)","expected":"(toplevel (call + (... a)))"}
 {"slug":"js-1b0af392","input":"&)","expected":"(toplevel & (error-t ✘))"}
 {"slug":"js-1b2f6b1c","input":"f(x) where T = function (;y) end","expected":"(toplevel (function-= (where (call f x) T) (function (tuple-p (parameters y)) (block))))"}
+{"slug":"js-1b710743","input":"baremodule \n if \n end","expected":"(toplevel (module-bare (error if) (block)))"}
 {"slug":"js-1b9f9fa4","input":"var\"x\"end","expected":"(toplevel (var x (error-t)))"}
 {"slug":"js-1ba87cf7","input":"{x y}","expected":"(toplevel (bracescat (row x y)))"}
 {"slug":"js-1bd822b7","input":"import .A","expected":"(toplevel (import (importpath . A)))"}
@@ -157,6 +158,7 @@
 {"slug":"js-2de1a8eb","input":"(@foo x\n \"s\")","expected":"(toplevel (macrocall (macro_name foo) x (string \"s\")))"}
 {"slug":"js-2e169bcf","input":"export \n a","expected":"(toplevel (export a))"}
 {"slug":"js-2e38e77b","input":"()","expected":"(toplevel (tuple-p))"}
+{"slug":"js-2e645037","input":"module \n A \n end","expected":"(toplevel (module A (block)))"}
 {"slug":"js-2ecf6410","input":"\"a\"x","expected":"(toplevel (juxtapose (string \"a\") (error-t) x))"}
 {"slug":"js-2f4583c8","input":"f'","expected":"(toplevel (call-post f '))"}
 {"slug":"js-2ff186e9","input":"f.(a,b)","expected":"(toplevel (dotcall f a b))"}
@@ -581,6 +583,7 @@
 {"slug":"js-a0ac17bd","input":"(x = @foo a\n b)","expected":"(toplevel (parens (= x (macrocall (macro_name foo) a)) (error-t b)))"}
 {"slug":"js-a0cc4633","input":"function (@f(x);) end","expected":"(toplevel (function (tuple-p (macrocall-p (macro_name f) x) (parameters)) (block)))"}
 {"slug":"js-a0d94ca2","input":"const x = 1","expected":"(toplevel (const (= x 1)))"}
+{"slug":"js-a106fe76","input":"module \n struct \n end","expected":"(toplevel (module (error struct) (block)))"}
 {"slug":"js-a10e8bf1","input":"(\n\n  @foo a\n b)","expected":"(toplevel (macrocall (macro_name foo) a b))"}
 {"slug":"js-a1112011","input":"+(a,b)","expected":"(toplevel (call + a b))"}
 {"slug":"js-a134572b","input":"x .< y","expected":"(toplevel (dotcall-i x < y))"}

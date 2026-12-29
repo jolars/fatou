@@ -1,8 +1,8 @@
 ---
-source: tests/parser_snapshots.rs
+source: crates/fatou-parser/tests/parser_snapshots.rs
 expression: rendered
 ---
-ROOT@0..157
+ROOT@0..200
   STRUCT_DEF@0..28
     STRUCT_KW@0..6 "struct"
     WHITESPACE@6..7 " "
@@ -98,3 +98,27 @@ ROOT@0..157
       NEWLINE@152..153 "\n"
     END_KW@153..156 "end"
   NEWLINE@156..157 "\n"
+  NEWLINE@157..158 "\n"
+  MODULE_DEF@158..199
+    MODULE_KW@158..164 "module"
+    WHITESPACE@164..165 " "
+    COMMENT@165..179 "# name follows"
+    NEWLINE@179..180 "\n"
+    WHITESPACE@180..184 "    "
+    SIGNATURE@184..185
+      NAME@184..185
+        IDENT@184..185 "C"
+    BLOCK@185..196
+      NEWLINE@185..186 "\n"
+      WHITESPACE@186..190 "    "
+      ASSIGNMENT_EXPR@190..195
+        NAME@190..191
+          IDENT@190..191 "x"
+        WHITESPACE@191..192 " "
+        EQ@192..193 "="
+        WHITESPACE@193..194 " "
+        LITERAL@194..195
+          INTEGER@194..195 "1"
+      NEWLINE@195..196 "\n"
+    END_KW@196..199 "end"
+  NEWLINE@199..200 "\n"

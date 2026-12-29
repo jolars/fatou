@@ -11,6 +11,7 @@
 ## Parser
 
 - [x] Resolve the 16 harvested JuliaSyntax cases involving parsing and recovery.
+- [x] Parse module names on the line after `module` or `baremodule` (#209).
 
 ## Formatter
 
