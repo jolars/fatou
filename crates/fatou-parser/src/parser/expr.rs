@@ -8,7 +8,7 @@
 use crate::parser::context::ParserCtx;
 use crate::parser::diagnostics::{DiagnosticKind, ParseDiagnostic, push_diagnostic};
 use crate::parser::events::{Event, ExprParse, finish, push_range};
-use crate::parser::lexer::{TokKind, Token, is_op_suffix_char};
+use crate::parser::lexer::{TokKind, Token, is_assignment_op, is_op_suffix_char};
 use crate::parser::recovery::{error_expr_to_line_end, error_expr_with_range};
 use crate::parser::structural::{
     KwOperandContext, KwStmt, is_op_name, parse_abstract_type, parse_begin_expr, parse_do_block,
@@ -29,7 +29,7 @@ use array::{
     parse_element, parse_empty_ncat, parse_generator_clauses, parse_matrix,
 };
 use juxtapose::{
-    is_element_of_tok, is_for_separator_tok, lhs_is_number, should_juxtapose,
+    is_element_of_tok, is_for_separator_tok, is_word_operator_tok, lhs_is_number, should_juxtapose,
     should_juxtapose_string_error, signed_literal_fold,
 };
 pub(crate) use macros::{is_var_identifier_start, push_var_macro_name};
@@ -38,8 +38,8 @@ pub(crate) use prec::is_comparison_op as token_is_comparison_op;
 use prec::{
     COMMA_BP, COMMA_ITEM_BP, JUXTAPOSE_L, JUXTAPOSE_R, PREFIX_BP, SPLAT_BP, TERNARY_BRANCH_BP,
     TERNARY_L, WHERE_BOUND_BP, WHERE_BP, WORD_OP_L, WORD_OP_R, infix_binding_power,
-    is_assignment_op, is_comparison_op, is_flat_arith_op, is_lone_error_operator, is_operator,
-    is_quotable_operator, is_unary_prefix_op, is_value_operator, next_operator, word_operator,
+    is_comparison_op, is_flat_arith_op, is_lone_error_operator, is_operator, is_quotable_operator,
+    is_unary_prefix_op, is_value_operator, next_operator, word_operator,
 };
 
 /// Context flags threaded through the Pratt parser. All default to `false`, the
@@ -263,8 +263,27 @@ pub(crate) fn parse_expr_in_brackets(
 pub(crate) fn parse_signature_expr(
     tokens: &ParserCtx<'_>,
     start: usize,
+    anonymous_allowed: bool,
     diagnostics: &mut Vec<ParseDiagnostic>,
 ) -> Option<ExprParse> {
+    // An unfinished anonymous function still owns its parameter list.
+    if anonymous_allowed
+        && tokens
+            .token(start)
+            .is_some_and(|t| t.kind == TokKind::LParen)
+        && tokens.token(tokens.skip_trivia(start + 1)).is_none()
+    {
+        let (events, end) = parse_arg_list(
+            tokens,
+            start,
+            TokKind::RParen,
+            SyntaxKind::TUPLE_EXPR,
+            false,
+            true,
+            diagnostics,
+        );
+        return Some(ExprParse { start, end, events });
+    }
     let flags = ExprFlags {
         no_decl_where: true,
         name_context: true,
@@ -589,9 +608,12 @@ fn parse_expr_in(
     // `a :< b:c`) is left as trailing junk while a looser one (`a :< b == c`)
     // still binds. Tracks that one was consumed so the colon branches break.
     let mut glued_colon_done = false;
+    // Once factors are flattened into a product, only its final factor
+    // determines whether a following `(` starts another coefficient product.
+    let mut numeric_tail = false;
 
     loop {
-        if !lhs_is_block_keyword {
+        if !lhs_is_block_keyword && !numeric_tail {
             lhs = parse_postfix_chain(ctx, lhs, array_mode, flags.end_marker, diagnostics);
         }
 
@@ -625,7 +647,7 @@ fn parse_expr_in(
         // (`2x*y` ⇒ `(2x)*y`) attaches outside.
         if !lhs_is_block_keyword
             && !no_juxtapose
-            && should_juxtapose(ctx, &lhs, min_bp)
+            && should_juxtapose(ctx, &lhs, min_bp, numeric_tail)
             && let Some(rhs) = parse_expr_in(
                 tokens,
                 lhs.end,
@@ -637,6 +659,7 @@ fn parse_expr_in(
                 },
             )
         {
+            numeric_tail = lhs_is_number(ctx, &rhs);
             // Consecutive factors share one product. Parentheses retain their
             // wrapper, so an explicitly grouped product stays nested.
             if matches!(
@@ -657,6 +680,7 @@ fn parse_expr_in(
         // Past the postfix/juxtaposition checks the bare block form is fully
         // formed; any further iterations see an ordinary operand.
         lhs_is_block_keyword = false;
+        numeric_tail = false;
 
         // Splat/vararg `x...` is a postfix operator (left power `SPLAT_BP = 14`),
         // not part of the postfix chain: it binds looser than the colon/range
@@ -932,12 +956,70 @@ fn parse_expr_in(
         }
 
         let rhs_operand = ctx.skip_trivia(op_idx + 1);
+        // Julia requires a gap before an operator following `..`, except
+        // for the syntactic prefixes in `a..:x`, `a..::T` and `a..$x`.
+        if op_kind == TokKind::DotDot
+            && rhs_operand == op_idx + 1
+            && let Some(rhs) = ctx.token(rhs_operand)
+            && (is_operator(rhs.kind)
+                || is_word_operator_tok(rhs)
+                || rhs.kind == TokKind::UniRadical)
+            && !matches!(
+                rhs.kind,
+                TokKind::Colon | TokKind::ColonColon | TokKind::Dollar
+            )
+        {
+            push_diagnostic(
+                diagnostics,
+                DiagnosticKind::DotDotOperator,
+                "space required between `..` and the following operator",
+                rhs.start,
+                rhs.start,
+            );
+        }
+        // Whitespace before a field-access dot is disallowed: JuliaSyntax keeps
+        // the `(. lhs (quote rhs))` shape but flags it (`x .y` ⇒
+        // `(. x (error-t) (quote y))`). We record a `DotWhitespace` diagnostic at
+        // the dot's end; the projector replays the `(error-t)`. A broadcast
+        // operator `.+` lexes as a single token (not `Dot`), so this never fires
+        // for `a .+ b`.
+        if op_kind == TokKind::Dot && op_idx > lhs.end {
+            let op = &tokens[op_idx];
+            push_diagnostic(
+                diagnostics,
+                DiagnosticKind::DotWhitespace,
+                "whitespace before `.`",
+                op.end,
+                op.end,
+            );
+        }
         // Field access `a.b`: the right operand is an atom (the field name), not a
         // postfix-chained expression. A trailing `()`/`[]`/`{}` binds to the whole
         // field access (`A.f()` is `(A.f)()`, `a.b{T}` is `(a.b){T}`), so parse the
         // RHS prefix-only and let the outer postfix chain attach any suffix. Other
         // operators parse a full right operand at their binding power.
         let rhs_result = if op_kind == TokKind::Dot {
+            if ctx
+                .token(rhs_operand)
+                .is_some_and(|t| t.kind == TokKind::StringPrefix)
+                && !is_var_identifier_start(ctx, rhs_operand)
+            {
+                lhs = parse_literal_with_qualifier(ctx, rhs_operand, Some(lhs), diagnostics);
+                continue;
+            }
+            if let Some(open) = ctx.token(rhs_operand)
+                && matches!(open.kind, TokKind::LBracket | TokKind::LBrace)
+            {
+                lhs = recover_dotted_list(
+                    ctx,
+                    lhs,
+                    op_idx,
+                    rhs_operand,
+                    flags.end_marker,
+                    diagnostics,
+                );
+                continue;
+            }
             parse_prefix(
                 ctx,
                 rhs_operand,
@@ -993,22 +1075,6 @@ fn parse_expr_in(
         }
 
         let node = operator_node_kind(op_kind);
-        // Whitespace before a field-access dot is disallowed: JuliaSyntax keeps
-        // the `(. lhs (quote rhs))` shape but flags it (`x .y` ⇒
-        // `(. x (error-t) (quote y))`). We record a `DotWhitespace` diagnostic at
-        // the dot's end; the projector replays the `(error-t)`. A broadcast
-        // operator `.+` lexes as a single token (not `Dot`), so this never fires
-        // for `a .+ b`.
-        if op_kind == TokKind::Dot && op_idx > lhs.end {
-            let op = &tokens[op_idx];
-            push_diagnostic(
-                diagnostics,
-                DiagnosticKind::DotWhitespace,
-                "whitespace before `.`",
-                op.end,
-                op.end,
-            );
-        }
         lhs = build_binary(node, lhs, rhs);
     }
 
@@ -1147,6 +1213,49 @@ fn build_operands(kind: SyntaxKind, operands: Vec<ExprParse>, tail: Option<usize
     }
     events.push(Event::Finish);
     ExprParse { start, end, events }
+}
+
+/// Keep the receiver and list elements available for recovery, without
+/// interpreting `f.[x]` or `f.{x}` as a field read.
+fn recover_dotted_list(
+    ctx: &ParserCtx<'_>,
+    lhs: ExprParse,
+    dot: usize,
+    open: usize,
+    end_marker: bool,
+    diagnostics: &mut Vec<ParseDiagnostic>,
+) -> ExprParse {
+    let tokens = ctx.tokens();
+    push_diagnostic(
+        diagnostics,
+        DiagnosticKind::InvalidFieldAccess,
+        "brackets are not allowed after `.`",
+        tokens[dot].start,
+        tokens[open].end,
+    );
+    let close = if tokens[open].kind == TokKind::LBracket {
+        TokKind::RBracket
+    } else {
+        TokKind::RBrace
+    };
+    let (events, end) = parse_arg_list(
+        ctx,
+        open,
+        close,
+        SyntaxKind::ARG_LIST,
+        end_marker,
+        true,
+        diagnostics,
+    );
+    build_binary(
+        SyntaxKind::ERROR,
+        lhs,
+        ExprParse {
+            start: open,
+            end,
+            events,
+        },
+    )
 }
 
 /// Build a binary/assignment node from `lhs`, the gap (whitespace + operator +
@@ -1474,7 +1583,9 @@ fn parse_prefix(
         // `end`/`begin`/`true`/`false` arms below so a field name never reads as an
         // index marker or a boolean literal. Keywords Fatou already lexes as plain
         // identifiers (`type`, `in`, …) fall through to the `Ident` arm unchanged.
-        k if flags.field_access_rhs && k.is_keyword() => Some(atom(SyntaxKind::NAME, start)),
+        k if flags.field_access_rhs && (k.is_keyword() || k == TokKind::Question) => {
+            Some(atom(SyntaxKind::NAME, start))
+        }
         // A bare `end` inside square brackets is the index-end marker (`a[end]`,
         // `a[end - 1]`); elsewhere `end` is a block terminator and not an atom.
         TokKind::EndKw if flags.end_marker => Some(atom(SyntaxKind::END_MARKER, start)),
@@ -2357,6 +2468,15 @@ fn parse_string_literal(
     start: usize,
     diagnostics: &mut Vec<ParseDiagnostic>,
 ) -> ExprParse {
+    parse_literal_with_qualifier(ctx, start, None, diagnostics)
+}
+
+fn parse_literal_with_qualifier(
+    ctx: &ParserCtx<'_>,
+    start: usize,
+    qualifier: Option<ExprParse>,
+    diagnostics: &mut Vec<ParseDiagnostic>,
+) -> ExprParse {
     let mut i = start;
 
     // Optional non-standard literal prefix (`r`, `raw`, …). The `var` prefix is
@@ -2388,10 +2508,22 @@ fn parse_string_literal(
         TokKind::StringDelimClose
     };
 
-    let mut events = vec![Event::Start(node)];
-    for idx in start..=i {
-        events.push(Event::Tok(idx));
-    }
+    // In `A.x"…"`, the qualifier and prefix name a single macro. Keep the
+    // raw literal as its argument, outside the dotted name.
+    let mut events = Vec::new();
+    let qualified = qualifier.is_some();
+    let expr_start = if let Some(path) = qualifier {
+        events.push(Event::Start(SyntaxKind::MACRO_CALL));
+        events.push(Event::Start(SyntaxKind::MACRO_NAME));
+        events.extend(path.events);
+        push_range(&mut events, path.end, i);
+        events.push(Event::Finish);
+        path.start
+    } else {
+        start
+    };
+    events.push(Event::Start(node));
+    push_range(&mut events, if qualified { i } else { start }, i + 1);
     i += 1; // past the open delimiter
 
     loop {
@@ -2480,8 +2612,11 @@ fn parse_string_literal(
     }
 
     events.push(Event::Finish);
+    if qualified {
+        events.push(Event::Finish);
+    }
     ExprParse {
-        start,
+        start: expr_start,
         end: i,
         events,
     }

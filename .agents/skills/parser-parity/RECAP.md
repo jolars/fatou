@@ -13,11 +13,8 @@ formatter, linter, or other downstream follow-up, put the active task in that
 consumer's `RECAP.md` and `TODO.md` section; retain at most a historical note in
 the parser session log.
 
-Other targets come from the
-classified JuliaSyntax 2 migration clusters in `tests/oracle/blocked.txt` and
-`tests/oracle/juliasyntax-blocked.txt`: adjacent assignment/comparison tokens,
-qualified literal macro callees, and the seven changed curated grammar cases.
-Start with adjacent assignment/comparison token boundaries.
+The seven grammar and recovery cases in `tests/oracle/blocked.txt` have
+matching CST fixtures. The remaining harvested differences are numeric display.
 
 ## Persistent traps & invariants
 
@@ -71,7 +68,7 @@ Start with adjacent assignment/comparison token boundaries.
 
 ## Progress
 
-JS corpus (**904 cases**, error shapes included): **882 allowlisted**, 22
+JS corpus (**904 cases**, error shapes included): **898 allowlisted**, 6
 classified divergences, 0 unsupported. Dir corpus (**300 cases**): **292 allowlisted**, 8
 blocked. Seven curated grammar changes moved to blocked with identical parser
 fixtures and reviewed CST snapshots; numeric display remains blocked. Both
@@ -89,12 +86,9 @@ display. Plan `~/.claude/plans/yes-let-s-do-it-ticklish-deer.md` fully executed.
 
 ## Deferred ledger
 
-Permanent (never "fix"): **float-literal display** (hex floats/
-`1.0e-1000`/`x.3` — needs Julia's `show`); **n-ary juxtaposition** `(2)(3)x`;
-**`x 'y`** char lexing (needs bracket-depth-aware `'`, and also leaves
-`10.0f100'` divergent after its overflow diagnostic). These account for the
-original 7 JS divergences; the current blocked lists classify the migration's
-additions.
+Float-literal display (hex floats, `1.0e-1000`, `x.3`) accounts for all six
+harvested divergences. Julia prints the parsed value and Fatou retains the
+source spelling.
 
 Modeling divergences, recorded not fixed: word-op chains `a isa b isa c` and
 mixed `a < b isa c` stay nested (separate `word_operator` branch).
@@ -117,15 +111,17 @@ prefix `**a`/`--a` (`call-pre`, in neither corpus); trailing block-body junk
 keyword in `(@m x\n end)`. The last two remain pre-existing divergences in the
 multiline-macro probe set.
 
-## Latest session (2026-11-30, oracle edition metadata)
+## Latest session (2026-12-29, harvested parser cases)
 
-- JuliaLang/julia#65070 removed edition arguments from module projections and
-  retired the parser special case for `@VERSION`. Updated the projection, kept
-  the public entry points, and removed the three retired upstream fixture IDs.
-- The refreshed pin passes all surviving allowlisted cases in both corpora.
+- Fixed grouped numeric factors, qualified string and command macros, and
+  `x.?`. Split adjacent operators before `==` and `=>`, diagnosed invalid
+  dotted lists and glued operators after `..`, and corrected character and
+  incomplete signature recovery. 898 / 292.
 
 ## Earlier sessions
 
+- **Oracle edition metadata** (2026-11-30): removed module edition arguments
+  and special handling of `@VERSION` after JuliaLang/julia#65070. 882 / 292.
 - **Broadcast call juxtaposition** (2026-11-23): fixed implicit multiplication
   after a broadcast call (Fatou #152). 885 / 292.
 - **Import commas after block comments** (2026-11-20): preserved comments and

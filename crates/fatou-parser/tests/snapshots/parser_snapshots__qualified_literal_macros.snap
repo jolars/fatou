@@ -1,0 +1,49 @@
+---
+source: crates/fatou-parser/tests/parser_snapshots.rs
+expression: rendered
+---
+ROOT@0..38
+  MACRO_CALL@0..11
+    MACRO_NAME@0..5
+      BINARY_EXPR@0..3
+        NAME@0..1
+          IDENT@0..1 "A"
+        DOT@1..2 "."
+        NAME@2..3
+          IDENT@2..3 "B"
+      DOT@3..4 "."
+      STRING_PREFIX@4..5 "x"
+    STRING_LITERAL@5..11
+      STRING_DELIM_OPEN@5..6 "\""
+      STRING_CONTENT@6..9 "str"
+      STRING_DELIM_CLOSE@9..10 "\""
+      STRING_SUFFIX@10..11 "i"
+  NEWLINE@11..12 "\n"
+  MACRO_CALL@12..20
+    MACRO_NAME@12..15
+      NAME@12..13
+        IDENT@12..13 "A"
+      DOT@13..14 "."
+      STRING_PREFIX@14..15 "x"
+    CMD_LITERAL@15..20
+      CMD_DELIM_OPEN@15..16 "`"
+      STRING_CONTENT@16..19 "str"
+      CMD_DELIM_CLOSE@19..20 "`"
+  NEWLINE@20..21 "\n"
+  BINARY_EXPR@21..33
+    NAME@21..22
+      IDENT@21..22 "A"
+    DOT@22..23 "."
+    NONSTANDARD_IDENTIFIER@23..33
+      STRING_PREFIX@23..26 "var"
+      STRING_DELIM_OPEN@26..27 "\""
+      STRING_CONTENT@27..32 "field"
+      STRING_DELIM_CLOSE@32..33 "\""
+  NEWLINE@33..34 "\n"
+  BINARY_EXPR@34..37
+    NAME@34..35
+      IDENT@34..35 "x"
+    DOT@35..36 "."
+    NAME@36..37
+      QUESTION@36..37 "?"
+  NEWLINE@37..38 "\n"

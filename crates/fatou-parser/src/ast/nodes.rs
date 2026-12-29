@@ -798,13 +798,21 @@ impl MacroCall {
 
 impl MacroName {
     /// The macro's simple-name token: the final `IDENT` (e.g. `time` in
-    /// `Base.@time`), or the `DOT` for the broadcast macro `@.`.
+    /// `Base.@time`), or the `DOT` for the broadcast macro `@.`. A qualified
+    /// literal macro such as `A.r"…"` has a synthesized name (`@r_str`), so
+    /// it has no simple-name token.
     pub fn macro_token(&self) -> Option<SyntaxToken> {
         self.0
             .children_with_tokens()
             .filter_map(|e| e.into_token())
-            .filter(|t| matches!(t.kind(), SyntaxKind::IDENT | SyntaxKind::DOT))
+            .filter(|t| {
+                matches!(
+                    t.kind(),
+                    SyntaxKind::IDENT | SyntaxKind::DOT | SyntaxKind::STRING_PREFIX
+                )
+            })
             .last()
+            .filter(|t| t.kind() != SyntaxKind::STRING_PREFIX)
     }
 
     /// The identifier components of the macro name in source order.
@@ -1161,6 +1169,9 @@ mod tests {
             .map(|ident| ident.text().to_string())
             .collect();
         assert_eq!(parts, ["Base", "time"]);
+
+        let call: MacroCall = find("A.B.r\"pattern\"i");
+        assert!(call.name().unwrap().macro_token().is_none());
     }
 
     #[test]

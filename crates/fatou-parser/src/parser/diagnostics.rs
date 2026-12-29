@@ -28,6 +28,10 @@ pub(super) enum DiagnosticKind {
     /// Disallowed whitespace before a field-access dot (`x .y`). Anchored at the
     /// dot's end.
     DotWhitespace,
+    /// Brackets or braces after a field-access dot (`f.[x]`, `f.{x}`).
+    InvalidFieldAccess,
+    /// An operator glued to the right of `..`, anchored at the end of `..`.
+    DotDotOperator,
     /// Disallowed whitespace after `:` before a quoted symbol (`: foo`). Anchored
     /// at the `:`'s end.
     QuoteColonWhitespace,
@@ -259,6 +263,8 @@ impl DiagnosticKind {
             | UnexpectedLoopExitDelimiter
             | PrematureEndOfInput
             | DotWhitespace
+            | InvalidFieldAccess
+            | DotDotOperator
             | QuoteColonWhitespace
             | EmptyQuoteParen
             | StringSuffixSpace

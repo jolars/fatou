@@ -44,7 +44,8 @@ impl Lexer<'_> {
     fn unicode_op_at(&self, lead: usize) -> Option<(TokKind, usize)> {
         let ch = self.char_at(self.pos + lead);
         let dotted = lead == 1;
-        let eq = self.peek(lead + ch.len_utf8()) == Some(b'=');
+        let tail = &self.bytes[self.pos + lead + ch.len_utf8()..];
+        let eq = tail.starts_with(b"=") && !tail.starts_with(b"==") && !tail.starts_with(b"=>");
 
         if ch == MINUS_SIGN {
             let kind = match (dotted, eq) {

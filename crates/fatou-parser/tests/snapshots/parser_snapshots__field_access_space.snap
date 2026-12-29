@@ -1,5 +1,5 @@
 ---
-source: tests/parser_snapshots.rs
+source: crates/fatou-parser/tests/parser_snapshots.rs
 expression: rendered
 ---
 ROOT@0..56
@@ -90,5 +90,5 @@ diagnostic [22..22]: whitespace before `.`
 diagnostic [33..33]: whitespace before `.`
 diagnostic [38..38]: whitespace after `:`
 diagnostic [42..42]: whitespace after `:`
-diagnostic [51..51]: whitespace after `:`
 diagnostic [50..50]: whitespace before `.`
+diagnostic [51..51]: whitespace after `:`

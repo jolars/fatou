@@ -41,6 +41,52 @@ pub(crate) enum TokKind {
 
 token_table!(define_tok_kind);
 
+/// Assignment tokens share a precedence tier and lexical boundary rules.
+pub(crate) fn is_assignment_op(kind: TokKind) -> bool {
+    matches!(
+        kind,
+        TokKind::Eq
+            | TokKind::DotEq
+            | TokKind::PlusEq
+            | TokKind::MinusEq
+            | TokKind::StarEq
+            | TokKind::SlashEq
+            | TokKind::BackslashEq
+            | TokKind::SlashSlashEq
+            | TokKind::CaretEq
+            | TokKind::PercentEq
+            | TokKind::PlusPercentEq
+            | TokKind::MinusPercentEq
+            | TokKind::StarPercentEq
+            | TokKind::PipeEq
+            | TokKind::DollarEq
+            | TokKind::AmpEq
+            | TokKind::ShlEq
+            | TokKind::ShrEq
+            | TokKind::UShrEq
+            | TokKind::DivEq
+            | TokKind::XorEq
+            | TokKind::DotPlusEq
+            | TokKind::DotMinusEq
+            | TokKind::DotStarEq
+            | TokKind::DotPlusPercentEq
+            | TokKind::DotMinusPercentEq
+            | TokKind::DotStarPercentEq
+            | TokKind::DotSlashEq
+            | TokKind::DotBackslashEq
+            | TokKind::DotSlashSlashEq
+            | TokKind::DotCaretEq
+            | TokKind::DotPercentEq
+            | TokKind::DotAmpEq
+            | TokKind::DotPipeEq
+            | TokKind::DotShlEq
+            | TokKind::DotShrEq
+            | TokKind::DotUShrEq
+            | TokKind::DotDivEq
+            | TokKind::DotXorEq
+    )
+}
+
 impl TokKind {
     /// Whether this token is trivia (whitespace, newline, or a comment) — never
     /// part of the grammar, always carried through as it is.
@@ -465,6 +511,10 @@ impl<'a> Lexer<'a> {
                 TokKind::Ident
                     | TokKind::Integer
                     | TokKind::Float
+                    | TokKind::Float32
+                    | TokKind::BinInt
+                    | TokKind::OctInt
+                    | TokKind::HexInt
                     | TokKind::Char
                     | TokKind::TrueKw
                     | TokKind::FalseKw
@@ -980,11 +1030,20 @@ fn try_ascii_op(rest: &[u8]) -> Option<(TokKind, usize)> {
     let next = rest[1]; // `extends` said there is one
     entries
         .iter()
-        .find(|(text, _)| match text.get(1) {
+        .find(|(text, kind)| match text.get(1) {
             // Reject on the second byte before comparing the whole spelling.
             // The single-byte entry is last, so falling through to it means
             // nothing longer matched (`<-` is `Lt` then a unary minus).
-            Some(&second) => second == next && rest.starts_with(text),
+            Some(&second) => {
+                if second != next || !rest.starts_with(text) {
+                    return false;
+                }
+                // In `+==` and `-=>`, the equals starts the next operator.
+                // Keep comparison operators such as `>=` and `!==` intact.
+                !(text.ends_with(b"=")
+                    && matches!(rest.get(text.len()), Some(b'=' | b'>'))
+                    && is_assignment_op(*kind))
+            }
             None => true,
         })
         .map(|&(text, kind)| (kind, text.len()))

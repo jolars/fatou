@@ -4,7 +4,7 @@
 //! expression parser’s precedence decisions auditable in one place.
 
 use crate::parser::context::ParserCtx;
-use crate::parser::lexer::{TokKind, Token, is_op_suffix_char};
+use crate::parser::lexer::{TokKind, Token, is_assignment_op, is_op_suffix_char};
 use crate::parser::structural::is_op_name;
 
 use super::juxtapose::is_word_operator_tok;
@@ -256,51 +256,6 @@ pub(super) fn is_operator(kind: TokKind) -> bool {
     matches!(kind, TokKind::Question | TokKind::WhereKw)
         || is_assignment_op(kind)
         || infix_binding_power(kind).is_some()
-}
-
-pub(super) fn is_assignment_op(kind: TokKind) -> bool {
-    matches!(
-        kind,
-        TokKind::Eq
-            | TokKind::DotEq
-            | TokKind::PlusEq
-            | TokKind::MinusEq
-            | TokKind::StarEq
-            | TokKind::SlashEq
-            | TokKind::BackslashEq
-            | TokKind::SlashSlashEq
-            | TokKind::CaretEq
-            | TokKind::PercentEq
-            | TokKind::PlusPercentEq
-            | TokKind::MinusPercentEq
-            | TokKind::StarPercentEq
-            | TokKind::PipeEq
-            | TokKind::DollarEq
-            | TokKind::AmpEq
-            | TokKind::ShlEq
-            | TokKind::ShrEq
-            | TokKind::UShrEq
-            | TokKind::DivEq
-            | TokKind::XorEq
-            | TokKind::DotPlusEq
-            | TokKind::DotMinusEq
-            | TokKind::DotStarEq
-            | TokKind::DotPlusPercentEq
-            | TokKind::DotMinusPercentEq
-            | TokKind::DotStarPercentEq
-            | TokKind::DotSlashEq
-            | TokKind::DotBackslashEq
-            | TokKind::DotSlashSlashEq
-            | TokKind::DotCaretEq
-            | TokKind::DotPercentEq
-            | TokKind::DotAmpEq
-            | TokKind::DotPipeEq
-            | TokKind::DotShlEq
-            | TokKind::DotShrEq
-            | TokKind::DotUShrEq
-            | TokKind::DotDivEq
-            | TokKind::DotXorEq
-    )
 }
 
 pub(super) fn infix_binding_power(kind: TokKind) -> Option<(u8, u8)> {

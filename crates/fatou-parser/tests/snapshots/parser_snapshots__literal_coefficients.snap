@@ -1,0 +1,97 @@
+---
+source: crates/fatou-parser/tests/parser_snapshots.rs
+expression: rendered
+---
+ROOT@0..52
+  JUXTAPOSE_EXPR@0..7
+    PAREN_EXPR@0..3
+      LPAREN@0..1 "("
+      LITERAL@1..2
+        INTEGER@1..2 "2"
+      RPAREN@2..3 ")"
+    PAREN_EXPR@3..6
+      LPAREN@3..4 "("
+      LITERAL@4..5
+        INTEGER@4..5 "3"
+      RPAREN@5..6 ")"
+    NAME@6..7
+      IDENT@6..7 "x"
+  NEWLINE@7..8 "\n"
+  JUXTAPOSE_EXPR@8..18
+    PAREN_EXPR@8..11
+      LPAREN@8..9 "("
+      LITERAL@9..10
+        INTEGER@9..10 "2"
+      RPAREN@10..11 ")"
+    PAREN_EXPR@11..14
+      LPAREN@11..12 "("
+      LITERAL@12..13
+        INTEGER@12..13 "3"
+      RPAREN@13..14 ")"
+    PAREN_EXPR@14..17
+      LPAREN@14..15 "("
+      LITERAL@15..16
+        INTEGER@15..16 "4"
+      RPAREN@16..17 ")"
+    NAME@17..18
+      IDENT@17..18 "x"
+  NEWLINE@18..19 "\n"
+  JUXTAPOSE_EXPR@19..26
+    PAREN_EXPR@19..23
+      LPAREN@19..20 "("
+      LITERAL@20..22
+        MINUS@20..21 "-"
+        INTEGER@21..22 "2"
+      RPAREN@22..23 ")"
+    PAREN_EXPR@23..26
+      LPAREN@23..24 "("
+      NAME@24..25
+        IDENT@24..25 "x"
+      RPAREN@25..26 ")"
+  NEWLINE@26..27 "\n"
+  CALL_EXPR@27..33
+    PAREN_EXPR@27..30
+      LPAREN@27..28 "("
+      NAME@28..29
+        IDENT@28..29 "x"
+      RPAREN@29..30 ")"
+    ARG_LIST@30..33
+      LPAREN@30..31 "("
+      ARG@31..32
+        LITERAL@31..32
+          INTEGER@31..32 "3"
+      RPAREN@32..33 ")"
+  NEWLINE@33..34 "\n"
+  CALL_EXPR@34..42
+    PAREN_EXPR@34..39
+      LPAREN@34..35 "("
+      BINARY_EXPR@35..38
+        LITERAL@35..36
+          INTEGER@35..36 "2"
+        PLUS@36..37 "+"
+        NAME@37..38
+          IDENT@37..38 "x"
+      RPAREN@38..39 ")"
+    ARG_LIST@39..42
+      LPAREN@39..40 "("
+      ARG@40..41
+        NAME@40..41
+          IDENT@40..41 "y"
+      RPAREN@41..42 ")"
+  NEWLINE@42..43 "\n"
+  CALL_EXPR@43..51
+    PAREN_EXPR@43..48
+      LPAREN@43..44 "("
+      PAREN_EXPR@44..47
+        LPAREN@44..45 "("
+        LITERAL@45..46
+          INTEGER@45..46 "2"
+        RPAREN@46..47 ")"
+      RPAREN@47..48 ")"
+    ARG_LIST@48..51
+      LPAREN@48..49 "("
+      ARG@49..50
+        LITERAL@49..50
+          INTEGER@49..50 "3"
+      RPAREN@50..51 ")"
+  NEWLINE@51..52 "\n"

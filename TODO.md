@@ -10,6 +10,8 @@
 
 ## Parser
 
+- [x] Resolve the 16 harvested JuliaSyntax cases involving parsing and recovery.
+
 ## Formatter
 
 - [ ] Revisit hugging sole keyword arguments with multiline values, such as

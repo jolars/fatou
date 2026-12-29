@@ -133,7 +133,12 @@ fn parse_function_like(
     // end`) — the signature is never empty, so nothing here can end it. Skip all
     // trivia.
     let sig_start = ctx.skip_trivia(start + 1);
-    let mut i = if let Some(sig) = parse_signature_expr(tokens, sig_start, diagnostics) {
+    let mut i = if let Some(sig) = parse_signature_expr(
+        tokens,
+        sig_start,
+        node_kind == SyntaxKind::FUNCTION_DEF,
+        diagnostics,
+    ) {
         push_range(&mut events, start + 1, sig.start);
         events.push(Event::Start(SyntaxKind::SIGNATURE));
         let mut sig_events = sig.events;

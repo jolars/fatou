@@ -63,6 +63,11 @@ fn is_number_tok(kind: TokKind) -> bool {
     )
 }
 
+// Booleans can also multiply a following factor, but never fold with a sign.
+fn is_coefficient(kind: TokKind) -> bool {
+    is_number_tok(kind) || matches!(kind, TokKind::TrueKw | TokKind::FalseKw)
+}
+
 /// Whether `kind` is a malformed numeric literal Julia keeps as a single error
 /// token (`0x1p`, `0x1.8`). It still juxtaposes like a real coefficient, so a
 /// stray following term joins it (`0x1p₁` ⇒
@@ -74,16 +79,30 @@ fn is_error_number_tok(kind: TokKind) -> bool {
     )
 }
 
-/// Whether `lhs` is a bare numeric literal (a single number token). A numeric
-/// coefficient juxtaposes with almost any adjacent value, and a `(` glued to it
-/// is a multiplication rather than a call (`2(x)` ⇒ `(juxtapose 2 x)`).
+/// A numeric coefficient suppresses call syntax before a following `(`.
+/// Julia recognizes a single grouping around a literal, including folded
+/// signs, but `((2))(x)` and `(2+x)(y)` are calls.
 pub(super) fn lhs_is_number(ctx: &ParserCtx<'_>, lhs: &ExprParse) -> bool {
+    if matches!(
+        lhs.events.first(),
+        Some(Event::Start(SyntaxKind::PAREN_EXPR))
+    ) {
+        let mut nodes = lhs.events.iter().filter_map(|event| match event {
+            Event::Start(kind) => Some(*kind),
+            _ => None,
+        });
+        return nodes.nth(1) == Some(SyntaxKind::LITERAL)
+            && nodes.next().is_none()
+            && lhs.events.iter().any(
+                |event| matches!(event, Event::Tok(i) if is_coefficient(ctx.tokens()[*i].kind)),
+            );
+    }
     // A bare numeric literal: a single number token. An error-numeric literal
     // (`0x1p`, `0x1.8`) juxtaposes too, so a stray trailing term joins it.
     if lhs.end == lhs.start + 1
         && ctx
             .token(lhs.start)
-            .is_some_and(|t| is_number_tok(t.kind) || is_error_number_tok(t.kind))
+            .is_some_and(|t| is_coefficient(t.kind) || is_error_number_tok(t.kind))
     {
         return true;
     }
@@ -319,7 +338,12 @@ fn lhs_allows_radical(ctx: &ParserCtx<'_>, lhs: &ExprParse) -> bool {
 /// multiplication with no operator between (`2x`, `2(x)`, `(x-1)y`, `a√x`).
 /// Mirrors JuliaSyntax's `parse_juxtapose`/`is_juxtapose` (the non-string-literal
 /// branch; string juxtaposition is error recovery and deferred).
-pub(super) fn should_juxtapose(ctx: &ParserCtx<'_>, lhs: &ExprParse, min_bp: u8) -> bool {
+pub(super) fn should_juxtapose(
+    ctx: &ParserCtx<'_>,
+    lhs: &ExprParse,
+    min_bp: u8,
+    numeric_tail: bool,
+) -> bool {
     if JUXTAPOSE_L < min_bp {
         return false;
     }
@@ -340,7 +364,7 @@ pub(super) fn should_juxtapose(ctx: &ParserCtx<'_>, lhs: &ExprParse, min_bp: u8)
     // Only a numeric coefficient may juxtapose with a macro (`2@m x`). A
     // general closed value (`f(x)@m`) leaves the sigil for error recovery.
     if k == TokKind::At {
-        return lhs_is_number(ctx, lhs);
+        return numeric_tail || lhs_is_number(ctx, lhs);
     }
     // It must start a value: not an operator, closing delimiter, or keyword.
     // Splat `...` is kept out of `is_operator` (the operator loop's
@@ -355,7 +379,7 @@ pub(super) fn should_juxtapose(ctx: &ParserCtx<'_>, lhs: &ExprParse, min_bp: u8)
         return false;
     }
     // A numeric coefficient juxtaposes with any such value.
-    if lhs_is_number(ctx, lhs) {
+    if numeric_tail || lhs_is_number(ctx, lhs) {
         return true;
     }
     // A non-numeric value juxtaposes only with a non-numeric term (`f(2)2` is a

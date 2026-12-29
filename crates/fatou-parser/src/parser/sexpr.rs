@@ -838,7 +838,15 @@ fn project_binary(node: &SyntaxNode) -> String {
     }
     let lhs = project(&operands[0]);
     let rhs = &operands[1];
-    let rhs_str = project(rhs);
+    let mut rhs_str = project(rhs);
+    if op.kind() == DOT_DOT
+        && diag_at(
+            usize::from(op.text_range().end()),
+            DiagnosticKind::DotDotOperator,
+        )
+    {
+        rhs_str.insert_str(0, "(error-t) ");
+    }
     // The non-field-access heads (unicode, suffixed, `call-i`/`dotcall-i`/special)
     // are shared with the missing-operand path above.
     if let Some(s) = infix_call_string(&op, &lhs, &rhs_str) {
@@ -2315,6 +2323,33 @@ fn project_import_alias(node: &SyntaxNode) -> String {
 
 fn project_macrocall(node: &SyntaxNode) -> String {
     let macro_name = node.children().find(|c| c.kind() == MACRO_NAME);
+    if let Some(name) = &macro_name
+        && let Some(prefix) = string_token(name, STRING_PREFIX)
+        && let Some(module) = first_node(name)
+        && let Some(literal) = name.next_sibling()
+    {
+        let suffix = if literal.kind() == CMD_LITERAL {
+            "cmd"
+        } else {
+            "str"
+        };
+        let dot_error = if name
+            .children_with_tokens()
+            .filter_map(|el| el.into_token())
+            .any(|t| {
+                t.kind() == DOT
+                    && diag_at(
+                        usize::from(t.text_range().end()),
+                        DiagnosticKind::DotWhitespace,
+                    )
+            }) {
+            "(error-t) "
+        } else {
+            ""
+        };
+        let callee = format!("(. {} {dot_error}@{prefix}_{suffix})", project(&module));
+        return project_literal_macro(&literal, callee);
+    }
     let name = macro_name
         .as_ref()
         .map(project_macro_name)
@@ -2648,44 +2683,37 @@ fn octal_bits(digits: &str) -> usize {
     lead_bits + 3 * (digits.len() - 1)
 }
 
-/// Project a char-literal token (`'…'`) to `(char '…')`, decoding the source
-/// escapes to a single codepoint and re-displaying it the way JuliaSyntax shows
-/// a `Char`. Content `decode_char` rejects is one of JuliaSyntax's error shapes:
-/// empty `''` ⇒ `(char (error))`, a malformed escape `'\xq'` ⇒
-/// `(char (ErrorInvalidEscapeSequence))`, a lone non-UTF-8 byte `'\xff'` stays a
-/// valid one-byte `Char`, and anything else multi-codepoint `'ab'` ⇒
-/// `(char (ErrorOverLongCharacter))`.
+/// Fatou stores a character literal in one token. JuliaSyntax stores its
+/// delimiters and decoded content separately. Recovery consumes those tokens
+/// directly, while a parsed literal groups the content in a `char` node.
+fn char_parts(text: &str) -> (&str, bool) {
+    let tail = text.strip_prefix('\'').unwrap_or(text);
+    match tail.strip_suffix('\'') {
+        Some(body) => (body, true),
+        None => (tail, false),
+    }
+}
+
+fn char_value(body: &str) -> String {
+    if let Some(c) = decode_char_body(body) {
+        return format!("'{}'", display_char(c));
+    }
+    match classify_char_body(body) {
+        CharError::Empty => "(error)".to_string(),
+        CharError::BadEscape => "(ErrorInvalidEscapeSequence)".to_string(),
+        CharError::OverLong => "(ErrorOverLongCharacter)".to_string(),
+        CharError::SingleByte(b) => format!("'\\x{b:02x}'"),
+    }
+}
+
 fn project_char(tok: &SyntaxToken) -> String {
-    let text = tok.text();
-    // An unterminated char (no closing quote) is flagged with `UnterminatedLiteral`
-    // at the opening quote. JuliaSyntax reads it as a char and recovers with a
-    // missing-close marker: empty content `'` ⇒ `(char (error))` (the bare empty
-    // shape, no `(error-t)`), non-empty `'a` ⇒ `(char 'a' (error-t))`.
-    let start = usize::from(tok.text_range().start());
-    if diag_at(start, DiagnosticKind::UnterminatedLiteral) {
-        let inner = text.strip_prefix('\'').unwrap_or(text);
-        if inner.is_empty() {
-            return "(char (error))".to_string();
-        }
-        return match decode_char_body(inner) {
-            Some(c) => format!("(char '{}' (error-t))", display_char(c)),
-            None => match classify_char_body(inner) {
-                CharError::Empty => "(char (error))".to_string(),
-                CharError::BadEscape => "(char (ErrorInvalidEscapeSequence) (error-t))".to_string(),
-                CharError::OverLong => "(char (ErrorOverLongCharacter) (error-t))".to_string(),
-                CharError::SingleByte(b) => format!("(char '\\x{b:02x}' (error-t))"),
-            },
-        };
-    }
-    match decode_char(text) {
-        Some(c) => format!("(char '{}')", display_char(c)),
-        None => match classify_char_error(text) {
-            CharError::Empty => "(char (error))".to_string(),
-            CharError::BadEscape => "(char (ErrorInvalidEscapeSequence))".to_string(),
-            CharError::OverLong => "(char (ErrorOverLongCharacter))".to_string(),
-            CharError::SingleByte(b) => format!("(char '\\x{b:02x}')"),
-        },
-    }
+    let (body, closed) = char_parts(tok.text());
+    let marker = if !closed && !body.is_empty() {
+        " (error-t)"
+    } else {
+        ""
+    };
+    format!("(char {}{marker})", char_value(body))
 }
 
 /// Why `decode_char` rejected a char-literal body, mapped to JuliaSyntax's
@@ -2702,19 +2730,7 @@ enum CharError {
     OverLong,
 }
 
-/// Classify a char-literal body that `decode_char` could not reduce to a single
-/// codepoint. Mirrors `decode_char`'s byte accumulation but reports *why* it
-/// failed; a malformed escape wins over over-long (matching JuliaSyntax).
-fn classify_char_error(text: &str) -> CharError {
-    let inner = text
-        .strip_prefix('\'')
-        .and_then(|s| s.strip_suffix('\''))
-        .unwrap_or("");
-    classify_char_body(inner)
-}
-
-/// Classify a char-literal *body* (the text between the quotes, already stripped).
-/// Shared by the terminated (`classify_char_error`) and unterminated paths.
+/// Classify a character body that did not decode to one codepoint.
 fn classify_char_body(inner: &str) -> CharError {
     if inner.is_empty() {
         return CharError::Empty;
@@ -2735,17 +2751,7 @@ fn classify_char_body(inner: &str) -> CharError {
     }
 }
 
-/// Decode a char literal's source text (`'\xce\xb1'`) to its single codepoint.
-/// Byte escapes (`\xNN`, octal) and literal characters accumulate as bytes that
-/// are then read as UTF-8; `\u`/`\U` and named escapes contribute a codepoint
-/// directly. Returns `None` for empty, malformed, or over-long content.
-fn decode_char(text: &str) -> Option<char> {
-    let inner = text.strip_prefix('\'')?.strip_suffix('\'')?;
-    decode_char_body(inner)
-}
-
-/// Decode a char-literal *body* (already stripped of quotes) to its single
-/// codepoint. Shared by the terminated and unterminated paths.
+/// Decode the character between the quotes, including byte and Unicode escapes.
 fn decode_char_body(inner: &str) -> Option<char> {
     if inner.is_empty() {
         return None;
@@ -2804,33 +2810,26 @@ fn display_char(c: char) -> String {
     }
 }
 
+fn raw_string_body(node: &SyntaxNode) -> String {
+    // A triple-quoted raw string still gets JuliaSyntax's dedent + per-line
+    // chunking. Backslash runs before quotes follow raw-string decoding;
+    // the resulting chunks are then display-escaped as raw values.
+    if matches!(string_token(node, STRING_DELIM_OPEN), Some(d) if d.len() >= 3) {
+        sexp(
+            "string-s-r",
+            with_error_trivia(node, triple_string_parts(node, true)),
+        )
+    } else {
+        sexp(
+            "string-r",
+            with_error_trivia(node, vec![quote_raw(&raw_content(node))]),
+        )
+    }
+}
+
 fn project_string(node: &SyntaxNode) -> String {
-    // String macro: a prefix (`r`, `raw`, `b`, `v`) makes it a raw `@<p>_str`
-    // macrocall rather than an interpolating `(string …)`.
     if let Some(prefix) = string_token(node, STRING_PREFIX) {
-        // A triple-quoted raw string still gets JuliaSyntax's dedent + per-line
-        // chunking. Backslash runs before quotes follow raw-string decoding;
-        // the resulting chunks are then display-escaped as raw values.
-        let body = if matches!(string_token(node, STRING_DELIM_OPEN), Some(d) if d.len() >= 3) {
-            sexp(
-                "string-s-r",
-                with_error_trivia(node, triple_string_parts(node, true)),
-            )
-        } else {
-            sexp(
-                "string-r",
-                with_error_trivia(node, vec![quote_raw(&raw_content(node))]),
-            )
-        };
-        let mut parts = vec![format!("@{prefix}_str"), body];
-        if let Some(suffix) = string_token(node, STRING_SUFFIX) {
-            parts.push(quote_raw(&suffix));
-        } else if let Some(num) = numeric_suffix(node) {
-            // A glued numeric suffix (`x"s"2`) is an extra macrocall argument,
-            // rendered as the numeric literal itself (not a flag string).
-            parts.push(num);
-        }
-        return sexp("macrocall", parts);
+        return project_literal_macro(node, format!("@{prefix}_str"));
     }
 
     // Triple-quoted strings get JuliaSyntax's dedent + per-line chunking applied
@@ -3090,16 +3089,22 @@ fn unescape_raw_string(s: &str) -> String {
 }
 
 fn project_cmd(node: &SyntaxNode) -> String {
+    if let Some(prefix) = string_token(node, STRING_PREFIX) {
+        return project_literal_macro(node, format!("@{prefix}_cmd"));
+    }
+    raw_cmd_body(node)
+}
+
+fn raw_cmd_body(node: &SyntaxNode) -> String {
     // A bare command literal projects directly as a raw cmdstring. A prefixed
     // literal names a custom command macro (`` x`str` `` ⇒ `@x_cmd`). Commands are
     // raw: JuliaSyntax keeps
     // `$`-interpolation as literal source (escaped `\$`) and defers expansion to
     // the macro, so reconstruct the raw body from content and interpolation text.
     let triple = matches!(string_token(node, CMD_DELIM_OPEN), Some(d) if d.len() >= 3);
-    let prefix = string_token(node, STRING_PREFIX);
     // A triple-quoted command gets JuliaSyntax's dedent + per-line chunking (raw),
     // matching the triple-string path; a single-quoted one is one raw chunk.
-    let body = if triple {
+    if triple {
         sexp(
             "cmdstring-s-r",
             with_error_trivia(node, triple_cmd_parts(node)),
@@ -3109,11 +3114,16 @@ fn project_cmd(node: &SyntaxNode) -> String {
             "cmdstring-r",
             with_error_trivia(node, vec![quote_raw(&cmd_raw_body(node))]),
         )
+    }
+}
+
+fn project_literal_macro(node: &SyntaxNode, name: String) -> String {
+    let body = if node.kind() == CMD_LITERAL {
+        raw_cmd_body(node)
+    } else {
+        raw_string_body(node)
     };
-    let Some(prefix) = prefix else {
-        return body;
-    };
-    let mut parts = vec![format!("@{prefix}_cmd"), body];
+    let mut parts = vec![name, body];
     if let Some(suffix) = string_token(node, STRING_SUFFIX) {
         // A flag glued to the closing delimiter (`` x`str`flag ``) is an extra
         // macrocall argument.
@@ -3392,6 +3402,7 @@ fn project_error(head: &str, node: &SyntaxNode) -> String {
     let mut parts: Vec<String> = node
         .children_with_tokens()
         .filter_map(|el| match &el {
+            NodeOrToken::Node(n) if n.kind() == ARG_LIST => Some(project_args(n).join(" ")),
             NodeOrToken::Token(t) if is_error_glyph(t.kind()) => Some("✘".to_string()),
             // A middle/closing block keyword (`end`/`else`/`elseif`/`catch`/
             // `finally`) recovered into a trailing-junk run renders verbatim
@@ -3404,6 +3415,18 @@ fn project_error(head: &str, node: &SyntaxNode) -> String {
             // junk run renders as its `'` glyph; the leading field-access `.`
             // that JuliaSyntax bundles with it is dropped (it shows only `'`).
             NodeOrToken::Token(t) if t.kind() == TRANSPOSE => Some(t.text().to_string()),
+            NodeOrToken::Token(t) if t.kind() == CHAR => {
+                let (body, closed) = char_parts(t.text());
+                let mut raw = "'".to_string();
+                if !body.is_empty() {
+                    raw.push(' ');
+                    raw.push_str(&char_value(body));
+                }
+                if closed {
+                    raw.push_str(" '");
+                }
+                Some(raw)
+            }
             NodeOrToken::Token(t) if t.kind() == DOT => None,
             NodeOrToken::Token(t) if is_drop_token(t.kind()) => None,
             _ => project_element(&el),
@@ -3569,7 +3592,7 @@ fn name_text(node: &SyntaxNode) -> String {
         // signature name (`struct try end` ⇒ `(error try)`) or a keyword field
         // name (`x.function` ⇒ `(quote function)`, `x.true` ⇒ `(quote true)`) is
         // wrapped here too, so fall back to its keyword text.
-        .find(|t| t.kind() == IDENT || t.kind().is_keyword())
+        .find(|t| matches!(t.kind(), IDENT | QUESTION) || t.kind().is_keyword())
         .map(|t| norm_ident(t.text()).into_owned())
         .unwrap_or_default()
 }

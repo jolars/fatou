@@ -9,35 +9,3 @@ js-7d3a7230
 js-850f4dbf
 js-ae1c5672
 js-d89d29e0
-
-# N-ary juxtaposition differs from JuliaSyntax.
-js-56b3bc34
-
-# Character-literal recovery needs bracket-sensitive prime lexing.
-js-68f7107f
-js-840df0f6
-
-# Adjacent assignment and comparison operators need separate lexer tokens.
-js-0b3bccd9
-js-515ee99c
-js-aa35190c
-js-bddb5929
-js-c88fa5b9
-js-fa5766c6
-
-# Qualified string and command macro callees have the wrong CST topology.
-js-87dd3b0f
-js-fbe1eb33
-
-# Invalid dotted bracket and brace forms need recovery instead of field access.
-js-7a721d8d
-js-a822675e
-
-# A question-mark field name is diagnosed as a lone operator.
-js-72e85c2f
-
-# An incomplete anonymous function signature needs parameter-tuple recovery.
-js-ba3a8941
-
-# Adjacent unary operators after a dot-only name need a spacing diagnostic.
-js-f73f3c31

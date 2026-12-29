@@ -1,0 +1,73 @@
+---
+source: crates/fatou-parser/tests/parser_snapshots.rs
+expression: rendered
+---
+ROOT@0..40
+  BINARY_EXPR@0..7
+    NAME@0..1
+      IDENT@0..1 "a"
+    WHITESPACE@1..2 " "
+    PLUS@2..3 "+"
+    UNARY_EXPR@3..7
+      ERROR@3..5
+        OPERATOR_ATOM@3..5
+          EQ_EQ@3..5 "=="
+      WHITESPACE@5..6 " "
+      NAME@6..7
+        IDENT@6..7 "b"
+  NEWLINE@7..8 "\n"
+  ASSIGNMENT_EXPR@8..14
+    NAME@8..9
+      IDENT@8..9 "a"
+    WHITESPACE@9..10 " "
+    PLUS_EQ@10..12 "+="
+    WHITESPACE@12..13 " "
+    NAME@13..14
+      IDENT@13..14 "b"
+  NEWLINE@14..15 "\n"
+  BINARY_EXPR@15..20
+    NAME@15..16
+      IDENT@15..16 "a"
+    DOT_DOT@16..18 ".."
+    UNARY_EXPR@18..20
+      PLUS@18..19 "+"
+      NAME@19..20
+        IDENT@19..20 "b"
+  NEWLINE@20..21 "\n"
+  BINARY_EXPR@21..27
+    NAME@21..22
+      IDENT@21..22 "a"
+    DOT_DOT@22..24 ".."
+    WHITESPACE@24..25 " "
+    UNARY_EXPR@25..27
+      PLUS@25..26 "+"
+      NAME@26..27
+        IDENT@26..27 "b"
+  NEWLINE@27..28 "\n"
+  ERROR@28..33
+    NAME@28..29
+      IDENT@28..29 "f"
+    DOT@29..30 "."
+    ARG_LIST@30..33
+      LBRACKET@30..31 "["
+      ARG@31..32
+        NAME@31..32
+          IDENT@31..32 "x"
+      RBRACKET@32..33 "]"
+  NEWLINE@33..34 "\n"
+  ERROR@34..39
+    NAME@34..35
+      IDENT@34..35 "f"
+    DOT@35..36 "."
+    ARG_LIST@36..39
+      LBRACE@36..37 "{"
+      ARG@37..38
+        NAME@37..38
+          IDENT@37..38 "x"
+      RBRACE@38..39 "}"
+  NEWLINE@39..40 "\n"
+
+diagnostic [3..5]: invalid operator in prefix position
+diagnostic [18..18]: space required between `..` and the following operator
+diagnostic [29..31]: brackets are not allowed after `.`
+diagnostic [35..37]: brackets are not allowed after `.`
