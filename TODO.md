@@ -10,6 +10,8 @@
 
 ## Parser
 
+- [x] Parse module names on the line after `module` or `baremodule` (#209).
+
 ## Formatter
 
 - [ ] Revisit hugging sole keyword arguments with multiline values, such as

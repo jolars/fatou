@@ -17,3 +17,8 @@ end
 
 baremodule B
 end
+
+module # name follows
+    C
+    x = 1
+end

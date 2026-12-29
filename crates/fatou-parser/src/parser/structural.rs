@@ -572,7 +572,10 @@ pub(crate) fn parse_module_expr(
     let ctx = tokens;
     let mut events = vec![Event::Start(SyntaxKind::MODULE_DEF), Event::Tok(start)];
 
-    let mut i = parse_signature(ctx, &mut events, start + 1, diagnostics);
+    // A module name can follow the keyword on a later line.
+    let name_start = ctx.skip_trivia(start + 1);
+    push_range(&mut events, start + 1, name_start);
+    let mut i = parse_signature(ctx, &mut events, name_start, diagnostics);
     i = run_module_block(ctx, &mut events, i, END_ONLY, diagnostics);
     i = expect_end(ctx, &mut events, i, start, diagnostics);
     events.push(Event::Finish);

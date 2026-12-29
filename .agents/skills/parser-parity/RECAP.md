@@ -71,7 +71,7 @@ Start with adjacent assignment/comparison token boundaries.
 
 ## Progress
 
-JS corpus (**904 cases**, error shapes included): **882 allowlisted**, 22
+JS corpus (**907 cases**, error shapes included): **885 allowlisted**, 22
 classified divergences, 0 unsupported. Dir corpus (**300 cases**): **292 allowlisted**, 8
 blocked. Seven curated grammar changes moved to blocked with identical parser
 fixtures and reviewed CST snapshots; numeric display remains blocked. Both
@@ -117,15 +117,15 @@ prefix `**a`/`--a` (`call-pre`, in neither corpus); trailing block-body junk
 keyword in `(@m x\n end)`. The last two remain pre-existing divergences in the
 multiline-macro probe set.
 
-## Latest session (2026-11-30, oracle edition metadata)
+## Latest session (2026-12-29, multiline module names)
 
-- JuliaLang/julia#65070 removed edition arguments from module projections and
-  retired the parser special case for `@VERSION`. Updated the projection, kept
-  the public entry points, and removed the three retired upstream fixture IDs.
-- The refreshed pin passes all surviving allowlisted cases in both corpora.
+- Skip trivia before the name in `module` and `baremodule`. All three cases
+  from Fatou #209 pass, including reserved keywords recovered as invalid names.
 
 ## Earlier sessions
 
+- **Oracle edition metadata** (2026-11-30): removed module edition arguments
+  and special handling of `@VERSION` after JuliaLang/julia#65070. 882 / 292.
 - **Broadcast call juxtaposition** (2026-11-23): fixed implicit multiplication
   after a broadcast call (Fatou #152). 885 / 292.
 - **Import commas after block comments** (2026-11-20): preserved comments and
