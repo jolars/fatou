@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/jolars/fatou/compare/fatou-parser-v1.0.1...fatou-parser-v1.0.2) (2026-12-29)
+
+### Bug Fixes
+
+- **parser:** accept multiline module names in the refreshed oracle ([`bb38ee9`](https://github.com/jolars/fatou/commit/bb38ee9d1489ac15bdef11e1390c24a3f8453a31)), closes [#209](https://github.com/jolars/fatou/issues/209)
+- **parser:** match JuliaSyntax on coefficients, macros and recovery ([`41adf6a`](https://github.com/jolars/fatou/commit/41adf6a463f63b97757240cd434d51c80aad0daf))
+
 ## [1.0.1](https://github.com/jolars/fatou/compare/fatou-parser-v1.0.0...fatou-parser-v1.0.1) (2026-12-18)
 
 ### Other changes

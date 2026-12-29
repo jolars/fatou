@@ -21,7 +21,7 @@
 
         fatou = pkgs.rustPlatform.buildRustPackage {
           pname = "fatou";
-          version = "1.0.1";
+          version = "1.0.2";
 
           src = ./.;
 
