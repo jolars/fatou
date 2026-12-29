@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.2](https://github.com/jolars/fatou/compare/v1.0.1...v1.0.2) (2026-12-29)
+
+### Bug Fixes
+
+- **parser:** accept multiline module names in the refreshed oracle ([`bb38ee9`](https://github.com/jolars/fatou/commit/bb38ee9d1489ac15bdef11e1390c24a3f8453a31)), closes [#209](https://github.com/jolars/fatou/issues/209)
+- **semantic:** resolve qualified string and command macros ([`d1007d3`](https://github.com/jolars/fatou/commit/d1007d3ad2419586a54303f47826c38580a45c38))
+- **parser:** match JuliaSyntax on coefficients, macros and recovery ([`41adf6a`](https://github.com/jolars/fatou/commit/41adf6a463f63b97757240cd434d51c80aad0daf))
+
+### Dependencies
+
+- updated crates/fatou-formatter to v1.0.2
+- updated crates/fatou-parser to v1.0.2
+
 ## [1.0.1](https://github.com/jolars/fatou/compare/v1.0.0...v1.0.1) (2026-12-18)
 
 ### Bug Fixes

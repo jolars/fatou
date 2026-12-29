@@ -2,7 +2,7 @@
   "name": "fatou",
   "displayName": "Fatou",
   "description": "Julia language server, formatter, and linter",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "jolars",
   "license": "MIT",
   "icon": "icon.png",
