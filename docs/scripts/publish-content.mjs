@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { load } from "cheerio";
+import { createDocument } from "@mixmark-io/domino";
 import { createMarkdownRenderer } from "vitepress";
 import {
   expandBenchmarks,
@@ -25,48 +25,38 @@ export function pages(root = sourceRoot, prefix = "") {
 }
 
 function chartToMarkdown(block) {
-  const $ = load(block, null, false);
-  $("figure, noscript, summary").remove();
-  $("table").each((_, table) => {
-    const rows = $(table)
-      .find("tr")
-      .toArray()
-      .map(
-        (row) =>
-          "| " +
-          $(row)
-            .find("th, td")
-            .toArray()
-            .map((cell) => $(cell).text().trim().replaceAll("|", "\\|"))
-            .join(" | ") +
-          " |",
-      );
+  const { body } = createDocument(block);
+  for (const element of Array.from(
+    body.querySelectorAll("figure, noscript, summary"),
+  )) {
+    element.remove();
+  }
+  for (const table of Array.from(body.querySelectorAll("table"))) {
+    const rows = Array.from(table.querySelectorAll("tr"), (row) =>
+      Array.from(row.querySelectorAll("th, td"), (cell) =>
+        cell.textContent.trim().replaceAll("|", "\\|"),
+      ),
+    );
     if (rows.length)
       rows.splice(
         1,
         0,
-        "| " +
-          $(table)
-            .find("tr")
-            .first()
-            .find("th, td")
-            .toArray()
-            .map(() => "---")
-            .join(" | ") +
-          " |",
+        rows[0].map(() => "---"),
       );
-    const caption = $(table).find("caption").text();
-    $(table).replaceWith(
-      "\n" + (caption ? `**${caption}**\n\n` : "") + rows.join("\n") + "\n",
+    const caption = table.querySelector("caption")?.textContent;
+    const markdown = rows.map((row) => `| ${row.join(" | ")} |`).join("\n");
+    table.replaceWith(
+      "\n" + (caption ? `**${caption}**\n\n` : "") + markdown + "\n",
     );
-  });
-  $("h3, h4").each((_, heading) =>
-    $(heading).replaceWith(
-      `\n${"#".repeat(Number(heading.tagName[1]))} ${$(heading).text()}\n`,
-    ),
-  );
-  $("p").each((_, p) => $(p).replaceWith(`\n${$(p).text()}\n`));
-  return "\n" + $.root().text().trim() + "\n";
+  }
+  for (const heading of Array.from(body.querySelectorAll("h3, h4"))) {
+    const prefix = "#".repeat(Number(heading.tagName[1]));
+    heading.replaceWith(`\n${prefix} ${heading.textContent}\n`);
+  }
+  for (const p of Array.from(body.querySelectorAll("p"))) {
+    p.replaceWith(`\n${p.textContent}\n`);
+  }
+  return "\n" + body.textContent.trim() + "\n";
 }
 
 const renderer = await createMarkdownRenderer(sourceRoot);

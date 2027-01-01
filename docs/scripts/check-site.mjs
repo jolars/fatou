@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { load } from "cheerio";
+import { createDocument } from "@mixmark-io/domino";
 import { redirects } from "../redirects.mjs";
 import { docsRoot, origin, outputRoot } from "./content.mjs";
 
@@ -13,7 +13,7 @@ function collect(directory, prefix = "/") {
     else if (entry.name.endsWith(".html"))
       html.set(
         prefix + entry.name,
-        load(readFileSync(resolve(directory, entry.name), "utf8")),
+        createDocument(readFileSync(resolve(directory, entry.name), "utf8")),
       );
   }
 }
@@ -22,23 +22,31 @@ const legacy = JSON.parse(
   readFileSync(resolve(docsRoot, "tests/legacy-routes.json"), "utf8"),
 );
 for (const [path, anchors] of Object.entries(legacy)) {
-  const $ = html.get(redirects[path] ?? path);
-  assert.ok($, `Missing legacy page: ${path}`);
-  const ids = new Set(
-    $("[id]")
-      .toArray()
-      .map((node) => $(node).attr("id")),
-  );
+  const document = html.get(redirects[path] ?? path);
+  assert.ok(document, `Missing legacy page: ${path}`);
   for (const anchor of anchors)
-    assert.ok(ids.has(anchor), `Missing legacy anchor: ${path}#${anchor}`);
+    assert.ok(
+      document.getElementById(anchor),
+      `Missing legacy anchor: ${path}#${anchor}`,
+    );
 }
 const sitemap = readFileSync(resolve(outputRoot, "sitemap.xml"), "utf8");
-for (const [path, $] of html) {
+for (const [path, document] of html) {
   if (path === "/404.html") continue;
   const canonical = origin + (path === "/index.html" ? "/" : path);
-  assert.equal($("link[rel=canonical]").attr("href"), canonical);
-  assert.equal($("meta[property='og:url']").attr("content"), canonical);
-  assert.ok($("meta[property='og:title']").attr("content"));
+  assert.equal(
+    document.querySelector("link[rel=canonical]")?.getAttribute("href"),
+    canonical,
+  );
+  assert.equal(
+    document.querySelector("meta[property='og:url']")?.getAttribute("content"),
+    canonical,
+  );
+  assert.ok(
+    document
+      .querySelector("meta[property='og:title']")
+      ?.getAttribute("content"),
+  );
   assert.ok(
     sitemap.includes(`<loc>${canonical}</loc>`),
     `Missing sitemap entry: ${path}`,
@@ -46,8 +54,10 @@ for (const [path, $] of html) {
   assert.ok(
     existsSync(resolve(outputRoot, path.slice(1).replace(/\.html$/, ".md"))),
   );
-  for (const node of $("a[href], img[src]").toArray()) {
-    const href = $(node).attr("href") ?? $(node).attr("src");
+  for (const node of Array.from(
+    document.querySelectorAll("a[href], img[src]"),
+  )) {
+    const href = node.getAttribute("href") ?? node.getAttribute("src");
     const url = new URL(href, origin + path);
     if (url.origin !== origin) continue;
     let destination = redirects[url.pathname] ?? url.pathname;
@@ -57,14 +67,10 @@ for (const [path, $] of html) {
       `Broken link: ${path} -> ${href}`,
     );
     if (url.hash && html.has(destination)) {
-      const ids = new Set(
-        html
-          .get(destination)("[id]")
-          .toArray()
-          .map((node) => node.attribs.id),
-      );
       assert.ok(
-        ids.has(decodeURIComponent(url.hash.slice(1))),
+        html
+          .get(destination)
+          .getElementById(decodeURIComponent(url.hash.slice(1))),
         `Broken anchor: ${path} -> ${href}`,
       );
     }
@@ -92,7 +98,10 @@ assert.doesNotMatch(
 assert.match(performance, /\| Tool \|/);
 assert.match(performance, /LanguageServer\.jl/);
 const home = readFileSync(resolve(outputRoot, "index.md"), "utf8");
-const heroText = html.get("/index.html")(".VPHero .text").text().trim();
+const heroText = html
+  .get("/index.html")
+  .querySelector(".VPHero .text")
+  ?.textContent.trim();
 assert.ok(heroText, "Missing homepage hero text");
 assert.equal(
   home.split("\n")[2],
@@ -103,9 +112,15 @@ assert.match(home, /Find problems early/);
 assert.doesNotMatch(home, /layout: home/);
 const playground = html.get("/playground.html");
 assert.ok(playground, "Missing playground page");
-assert.equal(playground(".fatou-playground").length, 1);
-assert.equal(playground("#pg-line-width").attr("value"), "92");
-assert.equal(playground("#pg-indent-width").attr("value"), "4");
+assert.equal(playground.querySelectorAll(".fatou-playground").length, 1);
+assert.equal(
+  playground.querySelector("#pg-line-width").getAttribute("value"),
+  "92",
+);
+assert.equal(
+  playground.querySelector("#pg-indent-width").getAttribute("value"),
+  "4",
+);
 assert.match(
   readFileSync(resolve(outputRoot, "playground/pkg/fatou_wasm.js"), "utf8"),
   /fatou_wasm_bg\.wasm/,
