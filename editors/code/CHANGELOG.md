@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.3](https://github.com/jolars/fatou/compare/fatou-code-v1.0.2...fatou-code-v1.0.3) (2027-01-02)
+
+### Bug Fixes
+
+- **deps:** update dependency adm-zip to ^0.7.0 (#211) ([`12afe50`](https://github.com/jolars/fatou/commit/12afe507e337cca1dcc889a422d265a985781a10))
+
 ## [1.0.2](https://github.com/jolars/fatou/compare/fatou-code-v1.0.1...fatou-code-v1.0.2) (2026-12-29)
 
 ### Dependencies
